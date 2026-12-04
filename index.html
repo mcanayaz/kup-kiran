@@ -58,9 +58,21 @@
     display: block; margin: 12px auto 0; background: none; border: none; cursor: pointer;
     color: var(--accent); font-weight: 700; font-size: 15px; font-family: var(--font); text-decoration: underline;
   }
+  .modes { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+  .mode-btn {
+    border: none; cursor: pointer; padding: 7px 16px; border-radius: 999px;
+    background: var(--btn); color: var(--muted); font-weight: 700; font-size: 14px; font-family: var(--font);
+    transition: background .2s, color .2s;
+  }
+  .mode-btn.active { background: var(--accent); color: #1b1f4a; }
+  .daily-info { text-align: center; font-size: 13px; color: var(--muted); margin-top: 6px; min-height: 18px; font-weight: 600; }
+  .daily-result { color: var(--muted); font-size: 14px; line-height: 1.6; }
+  .daily-result b { color: var(--text); }
+  #shareBtn { display: block; margin: 14px auto 0; background: linear-gradient(180deg, #8fe3b0, #4fbf7f); box-shadow: 0 5px 0 #2f8a55; }
+  #shareBtn:active { box-shadow: 0 2px 0 #2f8a55; }
   #score {
     text-align: center; font-size: 52px; font-weight: 800; letter-spacing: 1px;
-    margin: 4px 0 8px; text-shadow: 0 4px 0 rgba(0,0,0,0.2), 0 0 24px var(--glow);
+    margin: 0 0 6px; text-shadow: 0 4px 0 rgba(0,0,0,0.2), 0 0 24px var(--glow);
     transition: transform .12s;
   }
   #score.bump { transform: scale(1.12); }
@@ -144,16 +156,23 @@
       </button>
     </div>
   </header>
+  <div class="modes">
+    <button class="mode-btn" data-mode="classic">Klasik</button>
+    <button class="mode-btn" data-mode="daily">📅 Günlük</button>
+  </div>
+  <div class="daily-info" id="dailyInfo">&nbsp;</div>
   <div id="score">0</div>
   <div id="stage"><canvas id="cv"></canvas></div>
 </div>
 
 <div class="overlay" id="overlay">
   <div class="card">
-    <h2>Oyun Bitti</h2>
+    <h2 id="overTitle">Oyun Bitti</h2>
     <div style="color:var(--muted)">Skorun</div>
     <div class="final" id="finalScore">0</div>
     <div class="newbest" id="newBest"></div>
+    <div class="daily-result" id="dailyResult"></div>
+    <button class="main-btn" id="shareBtn" style="display:none">Paylaş</button>
     <button class="main-btn" id="againBtn">Tekrar Oyna</button>
     <button class="undo-link" id="undoOverBtn">Son hamleyi geri al</button>
   </div>
@@ -278,8 +297,8 @@ for (const s of BASE_SHAPES) {
   for (const v of variants) SHAPES.push({ cells: v, w: s.w / variants.length });
 }
 const TOTAL_W = SHAPES.reduce((a, s) => a + s.w, 0);
-function randomShape() {
-  let r = Math.random() * TOTAL_W;
+function randomShape(rand = Math.random) {
+  let r = rand() * TOTAL_W;
   for (const s of SHAPES) { r -= s.w; if (r <= 0) return s.cells; }
   return SHAPES[0].cells;
 }
@@ -524,18 +543,151 @@ function layout() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
-function newGame() {
-  grid = Array.from({ length: N }, () => Array(N).fill(-1));
-  score = 0; displayScore = 0; combo = 0; movesSinceClear = 0; gameOver = false;
-  best = +localStorage.getItem("kk_best") || 0;
-  bestEl.textContent = best;
+/* ---------- Mod: klasik / günlük ---------- */
+let mode = localStorage.getItem("kk_mode") === "daily" ? "daily" : "classic";
+let setIndex = 0;              // günlük modda kaçıncı parça setinde olduğumuz
+let countdownTimer = null;
+const DAILY_EPOCH = Date.UTC(2026, 11, 1); // Günlük #1 = 1 Aralık 2026
+const GAME_URL = "https://mcanayaz.github.io/kup-kiran/";
+
+function dateStr(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function todayStr() { return dateStr(new Date()); }
+function shiftDate(ds, days) { const [y, m, d] = ds.split("-").map(Number); return dateStr(new Date(y, m - 1, d + days)); }
+function dayNumber(ds) { const [y, m, d] = ds.split("-").map(Number); return Math.round((Date.UTC(y, m - 1, d) - DAILY_EPOCH) / 864e5) + 1; }
+let dailyDate = todayStr();
+
+// Tohumlu rastgelelik: aynı gün herkes aynı tahtayı ve parçaları alır
+function hashStr(s) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function mulberry32(a) {
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function dailyStartGrid() {
+  const rand = mulberry32(hashStr(dailyDate + ":board"));
+  const small = SHAPES.filter(s => s.cells.length >= 2 && s.cells.length <= 4);
+  let placed = 0, tries = 0;
+  while (placed < 4 && tries++ < 300) {
+    const sh = small[Math.floor(rand() * small.length)].cells, col = Math.floor(rand() * 7);
+    const r0 = Math.floor(rand() * N), c0 = Math.floor(rand() * N);
+    if (!canPlace(sh, r0, c0)) continue;
+    const L = linesAfter(sh, r0, c0);
+    if (L.rows.length || L.cols.length) continue;
+    for (const [a, b] of sh) grid[r0 + a][c0 + b] = col;
+    placed++;
+  }
+}
+
+function bestKey() { return mode === "daily" ? "kk_dbest_" + dailyDate : "kk_best"; }
+function loadBest() { return +localStorage.getItem(bestKey()) || 0; }
+function currentStreak() {
+  const last = localStorage.getItem("kk_streak_last");
+  if (!last) return 0;
+  const t = todayStr();
+  return last === t || last === shiftDate(t, -1) ? +localStorage.getItem("kk_streak") || 0 : 0;
+}
+function recordDailyFinish() {
+  const last = localStorage.getItem("kk_streak_last");
+  if (last === dailyDate) return;
+  const s = last === shiftDate(dailyDate, -1) ? (+localStorage.getItem("kk_streak") || 0) + 1 : 1;
+  localStorage.setItem("kk_streak", s);
+  localStorage.setItem("kk_streak_last", dailyDate);
+}
+
+/* ---------- Kayıt: uygulama kapansa da oyun kaldığı yerden sürer ---------- */
+function saveKey() { return "kk_save_" + mode; }
+function saveGame() {
+  if (gameOver) { localStorage.removeItem(saveKey()); return; }
+  localStorage.setItem(saveKey(), JSON.stringify({
+    v: 1, date: dailyDate, grid, score, combo, movesSinceClear, setIndex, undosLeft,
+    tray: tray.map(p => p && { cells: p.cells, color: p.color }),
+    history: mode === "classic" ? history : [],
+  }));
+}
+function loadGame() {
+  let s;
+  try { s = JSON.parse(localStorage.getItem(saveKey())); } catch { return false; }
+  if (!s || s.v !== 1) return false;
+  if (mode === "daily" && s.date !== todayStr()) return false;
+  resetTransient();
+  dailyDate = mode === "daily" ? s.date : todayStr();
+  grid = s.grid; score = s.score; displayScore = score; combo = s.combo; movesSinceClear = s.movesSinceClear;
+  setIndex = s.setIndex; undosLeft = s.undosLeft; history = s.history || [];
+  const now = performance.now();
+  tray = s.tray.map(p => p && { cells: p.cells, color: p.color, born: now });
+  best = loadBest(); bestEl.textContent = Math.max(best, score); scoreEl.textContent = score;
+  syncUndo(); syncMode();
+  checkGameOver();
+  return true;
+}
+function resetTransient() {
+  clearTimeout(gameOverTimer); clearInterval(countdownTimer);
   anims = []; clearing = []; particles = []; popups = [];
-  history = []; undosLeft = UNDO_LIMIT;
-  clearTimeout(gameOverTimer);
-  tray = makeSet();
+  gameOver = false; drag = null; hoverPos = null;
   document.getElementById("overlay").classList.remove("show");
+}
+
+function newGame() {
+  resetTransient();
+  if (mode === "daily") dailyDate = todayStr();
+  grid = Array.from({ length: N }, () => Array(N).fill(-1));
+  setIndex = 0;
+  if (mode === "daily") dailyStartGrid();
+  score = 0; displayScore = 0; combo = 0; movesSinceClear = 0;
+  best = loadBest();
+  bestEl.textContent = best;
+  history = []; undosLeft = mode === "daily" ? 0 : UNDO_LIMIT;
+  tray = makeSet();
   updateScoreEl(true);
-  syncUndo();
+  syncUndo(); syncMode();
+  saveGame();
+}
+
+function setMode(m) {
+  if (m === mode) return;
+  if (!gameOver) saveGame();
+  mode = m; localStorage.setItem("kk_mode", m);
+  if (!loadGame()) newGame();
+  Sfx.play("pick");
+}
+function syncMode() {
+  document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+  const di = document.getElementById("dailyInfo");
+  if (mode === "daily") {
+    const [y, m, d] = dailyDate.split("-").map(Number);
+    const label = new Date(y, m - 1, d).toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
+    const st = currentStreak();
+    di.textContent = `Günlük #${dayNumber(dailyDate)} · ${label}` + (st ? ` · 🔥 ${st} gün` : "") + " · geri alma yok";
+  } else di.innerHTML = "&nbsp;";
+  document.getElementById("undoBtn").style.display = mode === "daily" ? "none" : "";
+}
+function msToMidnight() { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n; }
+function fmtCountdown(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(v => String(v).padStart(2, "0")).join(":");
+}
+async function shareResult() {
+  const btn = document.getElementById("shareBtn");
+  const st = currentStreak();
+  const text = `Küp Kıran Günlük #${dayNumber(dailyDate)}: ${score} puan` + (st > 1 ? ` · 🔥 ${st} günlük seri` : "");
+  const url = location.protocol.startsWith("http") ? location.origin + location.pathname : GAME_URL;
+  try {
+    if (navigator.share) { await navigator.share({ title: "Küp Kıran", text, url }); return; }
+  } catch (e) { if (e.name === "AbortError") return; }
+  try {
+    await navigator.clipboard.writeText(text + "\n" + url);
+    btn.textContent = "Panoya kopyalandı!";
+  } catch { btn.textContent = "Kopyalanamadı"; }
+  setTimeout(() => (btn.textContent = "Paylaş"), 1600);
 }
 
 /* ---------- Geri alma ---------- */
@@ -543,10 +695,10 @@ function snapshot() {
   return {
     grid: grid.map(row => row.slice()),
     tray: tray.map(p => p && { cells: p.cells, color: p.color }),
-    score, combo, movesSinceClear,
+    score, combo, movesSinceClear, setIndex,
   };
 }
-function canUndo() { return history.length > 0 && undosLeft > 0 && !drag; }
+function canUndo() { return mode === "classic" && history.length > 0 && undosLeft > 0 && !drag; }
 function syncUndo() {
   document.getElementById("undoBtn").disabled = !canUndo();
   document.getElementById("undoCount").textContent = undosLeft;
@@ -563,8 +715,8 @@ function undo() {
   grid = s.grid;
   tray = s.tray.map(p => p && { cells: p.cells, color: p.color, born: now });
   score = s.score; displayScore = score; scoreEl.textContent = score;
-  combo = s.combo; movesSinceClear = s.movesSinceClear;
-  clearing = []; particles = [];
+  combo = s.combo; movesSinceClear = s.movesSinceClear; setIndex = s.setIndex || 0;
+  clearing = []; particles = []; clearInterval(countdownTimer);
   bestEl.textContent = Math.max(best, score);
   popups = popups.filter(p => p.text !== "Geri alındı");
   popups.push({ text: "Geri alındı", x: W / 2, y: boardSize * 0.5, t: now, size: 30, color: "accent" });
@@ -573,11 +725,17 @@ function undo() {
   document.getElementById("overlay").classList.remove("show");
   Sfx.play("undo");
   syncUndo();
+  saveGame();
 }
-function makePiece() {
-  return { cells: randomShape(), color: Math.floor(Math.random() * 7), born: performance.now() };
+function makePiece(rand = Math.random) {
+  return { cells: randomShape(rand), color: Math.floor(rand() * 7), born: performance.now() };
 }
 function makeSet() {
+  if (mode === "daily") {
+    // Her set yalnızca tarih + set sırasından üretilir: tahtadan bağımsız, herkes için aynı
+    const rand = mulberry32(hashStr(dailyDate + ":set:" + setIndex++));
+    return [makePiece(rand), makePiece(rand), makePiece(rand)];
+  }
   for (let tries = 0; tries < 30; tries++) {
     const set = [makePiece(), makePiece(), makePiece()];
     if (set.some(p => canPlaceAnywhere(p.cells))) return set;
@@ -654,18 +812,35 @@ function place(i, r0, c0) {
   }
   checkGameOver();
   syncUndo();
+  saveGame();
 }
 
 function checkGameOver() {
   if (tray.some(p => p && canPlaceAnywhere(p.cells))) return;
   gameOver = true;
+  localStorage.removeItem(saveKey());
   gameOverTimer = setTimeout(() => {
     Sfx.play("gameOver");
+    const daily = mode === "daily";
     const nb = score > best;
-    if (nb) { best = score; localStorage.setItem("kk_best", best); bestEl.textContent = best; }
+    if (nb) { best = score; localStorage.setItem(bestKey(), best); bestEl.textContent = best; }
+    if (daily) recordDailyFinish();
+    document.getElementById("overTitle").textContent = daily ? `Günlük #${dayNumber(dailyDate)} Bitti` : "Oyun Bitti";
     document.getElementById("finalScore").textContent = score;
-    document.getElementById("newBest").textContent = nb ? "Yeni rekor!" : "";
+    document.getElementById("newBest").textContent = nb ? (daily ? "Bugünün rekoru!" : "Yeni rekor!") : "";
+    document.getElementById("shareBtn").style.display = daily ? "" : "none";
+    document.getElementById("againBtn").textContent = daily ? "Tekrar Dene" : "Tekrar Oyna";
+    const res = document.getElementById("dailyResult");
+    clearInterval(countdownTimer);
+    if (daily) {
+      const st = currentStreak();
+      const tick = () => {
+        res.innerHTML = `Bugünün en iyisi: <b>${best}</b> · 🔥 Seri: <b>${st} gün</b><br>Yeni bulmaca: <b>${fmtCountdown(msToMidnight())}</b>`;
+      };
+      tick(); countdownTimer = setInterval(tick, 1000);
+    } else res.innerHTML = "";
     document.getElementById("overlay").classList.add("show");
+    syncMode();
   }, 900);
 }
 function updateScoreEl(instant) {
@@ -1097,8 +1272,10 @@ window.addEventListener("resize", layout);
 applyTheme(themeId);
 syncMute();
 probeFilePacks();
+document.querySelectorAll(".mode-btn").forEach(b => (b.onclick = () => { Sfx.init(); setMode(b.dataset.mode); }));
+document.getElementById("shareBtn").onclick = shareResult;
 layout();
-newGame();
+if (!loadGame()) newGame();
 requestAnimationFrame(frame);
 })();
 </script>
