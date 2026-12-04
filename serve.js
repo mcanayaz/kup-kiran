@@ -9,7 +9,8 @@ const PORT = +process.env.PORT || 8080;
 // Varsayılan yalnızca bu bilgisayar. Aynı Wi-Fi'deki telefondan denemek için: HOST=0.0.0.0 node serve.js
 const HOST = process.env.HOST || "127.0.0.1";
 const TYPES = {
-  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
   ".webmanifest": "application/manifest+json", ".json": "application/json",
   ".png": "image/png", ".svg": "image/svg+xml", ".ogg": "audio/ogg", ".md": "text/plain; charset=utf-8",
 };

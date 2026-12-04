@@ -1,13 +1,42 @@
 # Küp Kıran
 
-Tarayıcıda çalışan blok bulmaca oyunu. `index.html` dosyasını çift tıklayıp açmak yeterli.
+Tarayıcıda çalışan blok bulmaca oyunu.
+
+**Çalıştırma:** `node serve.js` → http://localhost:8080
+(Kod ES modüllerine bölündüğü için `index.html` dosyasını çift tıklayarak açmak artık çalışmaz; tarayıcılar `file://` üzerinden modül yüklemez.)
+
+## Modlar
+- **Klasik:** sınırsız oyun, 3 geri alma hakkı. Skor arttıkça seviye yükselir (500 / 1.500 / 3.000 / 5.000 puan) ve büyük parçalar sıklaşır.
+- **📅 Günlük:** herkes aynı başlangıç tahtasını ve aynı parça sırasını alır; seri tutulur, sonuç paylaşılabilir.
+- **⏱ Süreli:** 90 saniye; süre ilk parçayı alınca başlar. Silinen her hat +3 sn kazandırır. Seviye sistemi burada da geçerli.
+
+## Proje yapısı
+| Dosya | İçerik |
+|---|---|
+| `js/core.js` | Saf oyun mantığı: şekiller, tahta, puan, zorluk, günlük bulmaca (DOM yok, testli) |
+| `js/game.js` | Oyun durumu, çizim, dokunma, modlar, kayıt, geri alma, kutlamalar |
+| `js/theme.js` | Temalar, tema kilitleri, blok çizimi |
+| `js/audio.js` | Ses motoru, ses paketleri, titreşim |
+| `js/progress.js` | İstatistikler ve rozetler |
+| `js/ui.js` | Ayarlar, istatistik ekranı, bildirimler, PWA kurulumu |
+| `js/tutorial.js` | "Nasıl oynanır?" anlatımı |
+| `js/fxlayer.js` | Tam ekran konfeti katmanı |
+| `js/main.js` | Giriş noktası |
+| `css/style.css` | Stiller |
+
+## Testler
+```
+npm install          # yalnızca uçtan uca test için (puppeteer-core)
+npm test             # mantık testleri (node:test, tarayıcı gerekmez)
+npm run test:e2e     # tarayıcıda duman testi (Edge/Chrome; yol için CHROME_PATH)
+```
 
 ## Telefona kurma (PWA)
 Oyun bir PWA: ana ekrana uygulama gibi eklenir, tam ekran ve çevrimdışı çalışır.
 Bunun için **https** üzerinden yayınlanması gerekir (dosyayı çift tıklayınca kurulum çıkmaz).
 
 1. Klasörü bir statik barındırmaya yükle (GitHub Pages, Netlify, Cloudflare Pages…).
-   Gereken dosyalar: `index.html`, `manifest.webmanifest`, `sw.js`, `icons/`, `sounds/kenney/`.
+   Gereken dosyalar: `index.html`, `css/`, `js/`, `manifest.webmanifest`, `sw.js`, `icons/`, `sounds/kenney/`.
 2. Telefonda adresi aç:
    - **Android (Chrome):** Ayarlar ⚙ → *Uygulamayı Yükle*, ya da menü → *Uygulamayı yükle*.
    - **iPhone (Safari):** Paylaş → *Ana Ekrana Ekle*.
@@ -18,7 +47,16 @@ Aynı Wi-Fi'deki telefondan oynamak için `HOST=0.0.0.0 node serve.js` (http old
 Güncelleme yaparken `sw.js` içindeki `VERSION` değerini artır (ör. `v2`); kurulu uygulamalar yeni dosyaları indirir.
 
 ## Temalar
-Ayarlar (⚙) → Tema: Gece, Şeker, Neon, Orman, Retro.
+Ayarlar (⚙) → Tema. Gece baştan açıktır; diğerleri rozet topladıkça açılır:
+
+| Tema | Gereken rozet |
+|---|---|
+| Şeker | 1 |
+| Orman | 3 |
+| Neon | 6 |
+| Retro | 10 |
+
+Bir kez kullanılan tema, istatistikler sıfırlansa bile açık kalır. Kilitler eklenmeden önce seçili olan tema da açık kalır.
 
 ## Ses paketleri
 Ayarlar (⚙) → Ses Paketi:
@@ -35,7 +73,7 @@ Ayarlar (⚙) → Ses Paketi:
 3. Oyunu yenile. Ayarlar'da paket etkin görünür ve kaç sesin yüklendiği yazar.
 
 Dosyası bulunmayan olaylar otomatik olarak "Klasik" sentez sese düşer.
-Hangi olayın hangi dosyayı çaldığı `index.html` içinde `SOUND_PACKS.kenney.files` altında; istediğin dosya adıyla değiştirebilirsin.
+Hangi olayın hangi dosyayı çaldığı `js/audio.js` içinde `SOUND_PACKS.kenney.files` altında; istediğin dosya adıyla değiştirebilirsin.
 
 ## Lisanslar
 - Ses efektleri: [Kenney "Interface Sounds"](https://kenney.nl/assets/interface-sounds), CC0 (kamu malı).

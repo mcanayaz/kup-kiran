@@ -1,16 +1,17 @@
 // Küp Kıran service worker: oyunu ve sesleri önbelleğe alır, çevrimdışı çalıştırır.
 // Dosyalarda değişiklik yaptığında VERSION'u artır; telefonlar yeni sürümü indirir.
-const VERSION = "v5";
+const VERSION = "v6";
 const CACHE = "kupkiran-" + VERSION;
 
 const KENNEY = [
   "select_001", "select_002", "back_002", "drop_002", "drop_003", "error_008",
   "confirmation_001", "confirmation_004", "glass_003", "maximize_005",
-  "pluck_001", "error_005", "minimize_008", "confirmation_003",
+  "pluck_001", "error_005", "minimize_008", "confirmation_003", "maximize_006", "tick_002",
 ].map(n => `sounds/kenney/${n}.ogg`);
 
 const CORE = [
-  "./", "index.html", "manifest.webmanifest",
+  "./", "index.html", "manifest.webmanifest", "css/style.css",
+  ...["main", "core", "util", "theme", "audio", "progress", "fxlayer", "game", "ui", "tutorial"].map(m => `js/${m}.js`),
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png",
 ];
 
