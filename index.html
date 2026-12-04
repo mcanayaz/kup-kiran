@@ -145,6 +145,34 @@
   .tut-dots span.on { width: 22px; background: var(--accent); }
   .tut-btns { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
   .tut-btns .undo-link { margin: 16px 0 0; color: var(--muted); }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .stat-tile { background: var(--btn); border-radius: 12px; padding: 10px 12px; text-align: left; }
+  .stat-tile .v { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .stat-tile .l { font-size: 12px; color: var(--muted); }
+  .badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .bdg { background: var(--btn); border-radius: 12px; padding: 10px 6px 8px; text-align: center; border: 2px solid transparent; }
+  .bdg.got { border-color: var(--accent); }
+  .bdg .ic { font-size: 28px; line-height: 1.2; }
+  .bdg.locked .ic { filter: grayscale(1); opacity: .35; }
+  .bdg .n { font-weight: 700; font-size: 13px; margin-top: 2px; }
+  .bdg .d { font-size: 11px; color: var(--muted); line-height: 1.3; margin-top: 2px; }
+  .bdg .bar { height: 4px; border-radius: 2px; background: rgba(127,127,127,0.3); margin: 6px 6px 0; overflow: hidden; }
+  .bdg .bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+  #toasts {
+    position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; gap: 8px; z-index: 30; pointer-events: none; width: max-content; max-width: 92vw;
+  }
+  .toast {
+    display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 12px; border-radius: 14px;
+    background: linear-gradient(180deg, var(--card1), var(--card2)); color: var(--text);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4), inset 0 0 0 2px var(--accent);
+    animation: toastIn .45s cubic-bezier(.2,1.5,.4,1), toastOut .35s ease 2.8s forwards;
+  }
+  .toast .ic { font-size: 28px; }
+  .toast .t { font-size: 11px; color: var(--accent); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+  .toast .n { font-weight: 700; }
+  @keyframes toastIn { from { transform: translateY(-30px) scale(.8); opacity: 0 } }
+  @keyframes toastOut { to { transform: translateY(-20px); opacity: 0 } }
   @keyframes fade { from { opacity: 0 } }
   @keyframes pop { from { transform: scale(.6); opacity: 0 } }
 </style>
@@ -157,6 +185,9 @@
       <span id="best">0</span>
     </div>
     <div class="btns">
+      <button class="icon-btn" id="statsBtn" title="İstatistikler ve rozetler">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 20V11h3.5v9zm6.25 0V4h3.5v16zM16.5 20v-6H20v6z"/></svg>
+      </button>
       <button class="icon-btn" id="undoBtn" title="Geri al (Ctrl+Z)">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5 2 10l6 5v-3.5h7a3.5 3.5 0 0 1 0 7H10V21h5a6 6 0 0 0 0-12H8z"/></svg>
         <span class="badge" id="undoCount">3</span>
@@ -192,6 +223,19 @@
     <button class="main-btn" id="shareBtn" style="display:none">Paylaş</button>
     <button class="main-btn" id="againBtn">Tekrar Oyna</button>
     <button class="undo-link" id="undoOverBtn">Son hamleyi geri al</button>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<div class="overlay" id="statsOv">
+  <div class="card">
+    <h2>İstatistikler</h2>
+    <div class="stat-grid" id="statGrid"></div>
+    <div class="section-title">Rozetler <span id="badgeCount"></span></div>
+    <div class="badge-grid" id="badgeGrid"></div>
+    <button class="main-btn" id="closeStats">Tamam</button>
+    <button class="undo-link" id="resetStats" style="color:var(--muted);font-size:13px">İstatistikleri sıfırla</button>
   </div>
 </div>
 
@@ -290,6 +334,7 @@ let T = THEMES[themeId];
 
 function applyTheme(id) {
   themeId = id; T = THEMES[id];
+  if (typeof stats !== "undefined" && !stats.themes.includes(id)) { stats.themes = stats.themes.concat(id); saveStats(); checkBadges(); }
   localStorage.setItem("kk_theme", id);
   const root = document.documentElement.style;
   for (const [k, v] of Object.entries(T.css)) root.setProperty("--" + k, v);
@@ -455,6 +500,7 @@ const SOUND_PACKS = {
     newSet:  S => { S.tone(880, 0.1, { vol: 0.08 }); S.tone(1320, 0.12, { vol: 0.06, delay: 0.06 }); },
     gameOver: S => [392, 330, 262, 196].forEach((f, i) => S.tone(f, 0.35, { type: "triangle", vol: 0.25, delay: i * 0.18 })),
     undo:    S => { S.tone(900, 0.16, { vol: 0.18, slide: 300 }); S.noise(0.12, { vol: 0.06, freq: 2000 }); },
+    badge:   S => [784, 988, 1175, 1568, 1976].forEach((f, i) => S.tone(f, 0.3, { type: "triangle", vol: 0.16, delay: i * 0.06 })),
   },
   retro: {
     name: "Retro 8-bit", desc: "Kare dalga, atari salonu havası",
@@ -527,6 +573,7 @@ const SOUND_PACKS = {
       newSet:     ["pluck_001.ogg"],                      // 0.10 sn, yumuşak çekme
       gameOver:   ["error_005.ogg"],                      // 0.50 sn, 1.5 kHz -> 215 Hz düşüş
       undo:       ["minimize_008.ogg"],                   // 0.23 sn, alçalan "geri sar"
+      badge:      ["confirmation_003.ogg"],               // 0.32 sn, parlak yükselen ödül
     },
     pickFile(ev) {
       const ok = (this.files[ev] || []).filter(f => fileStatus.kenney && fileStatus.kenney[f]);
@@ -614,6 +661,114 @@ function layout() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
+/* ---------- İstatistik ve rozetler ---------- */
+let usedUndo = false;          // bu oyunda geri alma kullanıldı mı ("Saf Oyun" rozeti)
+let gameId = "";               // aynı oyunun sonu iki kez sayılmasın (geri al + tekrar bitiş)
+const STAT_DEFAULT = {
+  games: 0, classicGames: 0, totalScore: 0, lines: 0, blocks: 0, boardClears: 0,
+  bestCombo: 0, bestMulti: 0, bestStreak: 0, dailyDates: [], themes: [],
+};
+function readJSON(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
+let stats = { ...STAT_DEFAULT, ...readJSON("kk_stats", {}) };
+let badges = readJSON("kk_badges", {}); // {id: "YYYY-AA-GG"}
+function saveStats() { localStorage.setItem("kk_stats", JSON.stringify(stats)); }
+
+const prog = (cur, max) => () => [Math.min(cur(), max), max];
+const BADGES = [
+  { id: "ilk_adim", icon: "🎮", name: "İlk Adım", desc: "İlk oyununu bitir", test: () => stats.games >= 1 },
+  { id: "ilk_hat", icon: "💥", name: "Patlat!", desc: "İlk hattını sil", test: () => stats.lines >= 1 },
+  { id: "ikili", icon: "✌️", name: "Çift Vuruş", desc: "Tek hamlede 2 hat sil", test: () => stats.bestMulti >= 2 },
+  { id: "dortlu", icon: "🎆", name: "Dörtlü Patlama", desc: "Tek hamlede 4 hat sil", test: () => stats.bestMulti >= 4 },
+  { id: "temiz", icon: "✨", name: "Tertemiz", desc: "Tahtayı tamamen temizle", test: () => stats.boardClears >= 1 },
+  { id: "kombo5", icon: "🔗", name: "Kombo Ustası", desc: "x5 komboya ulaş", test: () => stats.bestCombo >= 5, progress: prog(() => stats.bestCombo, 5) },
+  { id: "kombo10", icon: "⚡", name: "Durdurulamaz", desc: "x10 komboya ulaş", test: () => stats.bestCombo >= 10, progress: prog(() => stats.bestCombo, 10) },
+  { id: "skor1k", icon: "🥉", name: "Binlik", desc: "Bir oyunda 1.000 puan", test: c => c.score >= 1000 },
+  { id: "skor3k", icon: "🥈", name: "Üç Bin", desc: "Bir oyunda 3.000 puan", test: c => c.score >= 3000 },
+  { id: "skor10k", icon: "🥇", name: "On Bin", desc: "Bir oyunda 10.000 puan", test: c => c.score >= 10000 },
+  { id: "saf", icon: "🧘", name: "Saf Oyun", desc: "Klasikte geri almadan 1.000 puan", test: c => c.mode === "classic" && !c.usedUndo && c.score >= 1000 },
+  { id: "hat100", icon: "🧱", name: "Yüz Hat", desc: "Toplam 100 hat sil", test: () => stats.lines >= 100, progress: prog(() => stats.lines, 100) },
+  { id: "hat1000", icon: "🏗️", name: "Bin Hat", desc: "Toplam 1.000 hat sil", test: () => stats.lines >= 1000, progress: prog(() => stats.lines, 1000) },
+  { id: "oyun25", icon: "🎯", name: "Müdavim", desc: "25 oyun bitir", test: () => stats.games >= 25, progress: prog(() => stats.games, 25) },
+  { id: "gunluk1", icon: "📅", name: "Günün Oyuncusu", desc: "İlk günlük bulmacanı bitir", test: () => stats.dailyDates.length >= 1 },
+  { id: "seri3", icon: "🔥", name: "Üç Gün", desc: "3 günlük seri yap", test: () => stats.bestStreak >= 3, progress: prog(() => stats.bestStreak, 3) },
+  { id: "seri7", icon: "🏆", name: "Bir Hafta", desc: "7 günlük seri yap", test: () => stats.bestStreak >= 7, progress: prog(() => stats.bestStreak, 7) },
+  { id: "kasif", icon: "🎨", name: "Kâşif", desc: "5 temanın hepsini dene", test: () => stats.themes.length >= 5, progress: prog(() => stats.themes.length, 5) },
+];
+function checkBadges(c = {}, silent = false) {
+  const ctx = { score: 0, mode, usedUndo, ...c };
+  const fresh = BADGES.filter(b => !badges[b.id] && b.test(ctx));
+  if (!fresh.length) return;
+  for (const b of fresh) badges[b.id] = todayStr();
+  localStorage.setItem("kk_badges", JSON.stringify(badges));
+  if (silent) return;
+  fresh.forEach((b, i) => setTimeout(() => {
+    showToast(b);
+    fx("badge");
+  }, 500 + i * 900));
+}
+function showToast(b) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.innerHTML = `<div class="ic">${b.icon}</div><div><div class="t">Yeni rozet</div><div class="n"></div></div>`;
+  el.querySelector(".n").textContent = b.name;
+  document.getElementById("toasts").appendChild(el);
+  setTimeout(() => el.remove(), 3300);
+}
+function recordMove(cells, n, boardClear) {
+  stats.blocks += cells;
+  if (n > 0) {
+    stats.lines += n;
+    stats.bestMulti = Math.max(stats.bestMulti, n);
+    stats.bestCombo = Math.max(stats.bestCombo, combo);
+  }
+  if (boardClear) stats.boardClears++;
+  saveStats();
+  checkBadges({ score });
+}
+function recordGameEnd() {
+  const rec = readJSON("kk_lastrec", null);
+  if (rec && rec.id === gameId) {
+    stats.totalScore += score - rec.score; // geri alıp yeniden biten oyun: yalnızca skor farkı
+  } else {
+    stats.games++;
+    if (mode === "classic") stats.classicGames++;
+    stats.totalScore += score;
+  }
+  if (mode === "daily" && !stats.dailyDates.includes(dailyDate)) stats.dailyDates = stats.dailyDates.concat(dailyDate).slice(-400);
+  stats.bestStreak = Math.max(stats.bestStreak, currentStreak());
+  localStorage.setItem("kk_lastrec", JSON.stringify({ id: gameId, score }));
+  saveStats();
+  checkBadges({ score });
+}
+
+const fmtN = v => Number(v).toLocaleString("tr-TR");
+function renderStats() {
+  const s = stats;
+  const tiles = [
+    [fmtN(s.games), "Bitirilen oyun"],
+    [fmtN(+localStorage.getItem("kk_best") || 0), "En iyi skor (klasik)"],
+    [s.games ? fmtN(Math.round(s.totalScore / s.games)) : "–", "Ortalama skor"],
+    [fmtN(s.lines), "Silinen hat"],
+    ["x" + s.bestCombo, "En uzun kombo"],
+    [fmtN(s.bestMulti), "Tek hamlede en çok hat"],
+    [fmtN(s.boardClears), "Tahta temizleme"],
+    [fmtN(s.blocks), "Yerleştirilen blok"],
+    [fmtN(s.dailyDates.length), "Günlük oynanan gün"],
+    [s.bestStreak + " gün", "En uzun günlük seri"],
+  ];
+  document.getElementById("statGrid").innerHTML = tiles
+    .map(([v, l]) => `<div class="stat-tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+  const got = BADGES.filter(b => badges[b.id]).length;
+  document.getElementById("badgeCount").textContent = `${got}/${BADGES.length}`;
+  document.getElementById("badgeGrid").innerHTML = BADGES.map(b => {
+    const has = !!badges[b.id];
+    let bar = "";
+    if (!has && b.progress) { const [c, m] = b.progress(); bar = `<div class="bar" title="${c}/${m}"><i style="width:${(c / m) * 100}%"></i></div>`; }
+    const when = has ? `<div class="d">${badges[b.id].split("-").reverse().join(".")}</div>` : "";
+    return `<div class="bdg ${has ? "got" : "locked"}"><div class="ic">${b.icon}</div><div class="n">${b.name}</div><div class="d">${b.desc}</div>${when}${bar}</div>`;
+  }).join("");
+}
+
 /* ---------- Mod: klasik / günlük ---------- */
 let mode = localStorage.getItem("kk_mode") === "daily" ? "daily" : "classic";
 let setIndex = 0;              // günlük modda kaçıncı parça setinde olduğumuz
@@ -679,7 +834,7 @@ function saveKey() { return "kk_save_" + mode; }
 function saveGame() {
   if (gameOver) { localStorage.removeItem(saveKey()); return; }
   localStorage.setItem(saveKey(), JSON.stringify({
-    v: 1, date: dailyDate, grid, score, combo, movesSinceClear, setIndex, undosLeft,
+    v: 1, date: dailyDate, grid, score, combo, movesSinceClear, setIndex, undosLeft, usedUndo, gameId,
     tray: tray.map(p => p && { cells: p.cells, color: p.color }),
     history: mode === "classic" ? history : [],
   }));
@@ -693,6 +848,7 @@ function loadGame() {
   dailyDate = mode === "daily" ? s.date : todayStr();
   grid = s.grid; score = s.score; displayScore = score; combo = s.combo; movesSinceClear = s.movesSinceClear;
   setIndex = s.setIndex; undosLeft = s.undosLeft; history = s.history || [];
+  usedUndo = !!s.usedUndo; gameId = s.gameId || "eski";
   const now = performance.now();
   tray = s.tray.map(p => p && { cells: p.cells, color: p.color, born: now });
   best = loadBest(); bestEl.textContent = Math.max(best, score); scoreEl.textContent = score;
@@ -717,6 +873,7 @@ function newGame() {
   best = loadBest();
   bestEl.textContent = best;
   history = []; undosLeft = mode === "daily" ? 0 : UNDO_LIMIT;
+  usedUndo = false; gameId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   tray = makeSet();
   updateScoreEl(true);
   syncUndo(); syncMode();
@@ -778,7 +935,7 @@ function syncUndo() {
 function undo() {
   if (!canUndo()) return;
   const s = history.pop();
-  undosLeft--;
+  undosLeft--; usedUndo = true;
   const now = performance.now();
   // Değişen hücreleri canlandır: geri gelen bloklar "pop" ile belirir
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++)
@@ -876,6 +1033,7 @@ function place(i, r0, c0) {
     movesSinceClear++;
     if (movesSinceClear >= 3) combo = 0;
   }
+  recordMove(p.cells.length, n, n > 0 && grid.every(row => row.every(v => v === -1)));
   updateScoreEl();
   if (tray.every(x => x === null)) {
     tray = makeSet();
@@ -896,6 +1054,7 @@ function checkGameOver() {
     const nb = score > best;
     if (nb) { best = score; localStorage.setItem(bestKey(), best); bestEl.textContent = best; }
     if (daily) recordDailyFinish();
+    recordGameEnd();
     document.getElementById("overTitle").textContent = daily ? `Günlük #${dayNumber(dailyDate)} Bitti` : "Oyun Bitti";
     document.getElementById("finalScore").textContent = score;
     document.getElementById("newBest").textContent = nb ? (daily ? "Bugünün rekoru!" : "Yeni rekor!") : "";
@@ -1187,6 +1346,7 @@ const Haptics = {
       clear: lines >= 2 ? [40, 40, 70] : 35,
       boardClear: [60, 50, 60, 50, 140],
       gameOver: [80, 60, 220],
+      badge: [30, 40, 30, 40, 60],
     };
     if (P[ev] !== undefined) this.buzz(P[ev]);
   },
@@ -1516,15 +1676,28 @@ if (Haptics.supported) document.getElementById("vibeRow").style.display = "";
 vibeToggle.checked = Haptics.on;
 vibeToggle.onchange = () => { Haptics.set(vibeToggle.checked); Haptics.buzz(30); };
 
+const statsOv = document.getElementById("statsOv");
+document.getElementById("statsBtn").onclick = () => { Sfx.init(); renderStats(); statsOv.classList.add("show"); };
+document.getElementById("closeStats").onclick = () => statsOv.classList.remove("show");
+statsOv.addEventListener("pointerdown", e => { if (e.target === statsOv) statsOv.classList.remove("show"); });
+document.getElementById("resetStats").onclick = () => {
+  if (!confirm("İstatistikler ve rozetler silinsin mi? Rekorların ve kayıtlı oyunların kalır.")) return;
+  stats = { ...STAT_DEFAULT, dailyDates: [], themes: [themeId] }; saveStats();
+  badges = {}; localStorage.setItem("kk_badges", "{}");
+  renderStats();
+};
+
 document.querySelectorAll(".mode-btn").forEach(b => (b.onclick = () => { Sfx.init(); setMode(b.dataset.mode); }));
 document.getElementById("shareBtn").onclick = shareResult;
 layout();
 if (!loadGame()) newGame();
 if (!localStorage.getItem("kk_tut_done")) openTutorial();
+checkBadges({ score: +localStorage.getItem("kk_best") || 0, usedUndo: true }, true); // eski rekorlara göre sessizce ver
 // Otomatik testler için salt okunur kanca (yalnızca ?debug ile)
 if (location.search.includes("debug")) window.__kk = {
   get tray() { return tray; }, get grid() { return grid; }, get cell() { return cell; },
   get buffers() { return Object.keys(Sfx.buffers).length; },
+  get stats() { return stats; }, get badges() { return badges; },
 };
 requestAnimationFrame(frame);
 })();

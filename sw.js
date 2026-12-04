@@ -1,12 +1,12 @@
 // Küp Kıran service worker: oyunu ve sesleri önbelleğe alır, çevrimdışı çalıştırır.
 // Dosyalarda değişiklik yaptığında VERSION'u artır; telefonlar yeni sürümü indirir.
-const VERSION = "v4";
+const VERSION = "v5";
 const CACHE = "kupkiran-" + VERSION;
 
 const KENNEY = [
   "select_001", "select_002", "back_002", "drop_002", "drop_003", "error_008",
   "confirmation_001", "confirmation_004", "glass_003", "maximize_005",
-  "pluck_001", "error_005", "minimize_008",
+  "pluck_001", "error_005", "minimize_008", "confirmation_003",
 ].map(n => `sounds/kenney/${n}.ogg`);
 
 const CORE = [
