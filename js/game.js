@@ -130,7 +130,7 @@ function makeSet() {
   const born = performance.now();
   // Günlük mod zorluktan etkilenmez: herkes aynı parçaları alır
   const set = mode === "daily" ? dailySet(dailyDate, setIndex++)
-    : mode === "adventure" ? adventureSet(advN, setIndex++, grid, advL.f)
+    : mode === "adventure" ? adventureSet(advL, setIndex++, grid)
     : randomSet(grid, levelFactor(level));
   return set.map(p => ({ ...p, born }));
 }
@@ -380,6 +380,9 @@ function drawBoard(now) {
   ctx.fillStyle = T.board;
   rr(ctx, boardX, boardY, boardSize, boardSize, T.style === "pixel" ? 0 : cell * 0.25);
   ctx.fill();
+  // Tahta çerçevesi: zemin arka plandan net ayrılsın
+  ctx.strokeStyle = T.cellB; ctx.lineWidth = Math.max(2, cell * 0.05);
+  ctx.stroke();
   const cr = T.style === "pixel" ? 0 : cell * 0.14;
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
     ctx.fillStyle = (r + c) % 2 ? T.cellA : T.cellB;

@@ -1,6 +1,6 @@
 // Küp Kıran service worker: oyunu ve sesleri önbelleğe alır, çevrimdışı çalıştırır.
 // Dosyalarda değişiklik yaptığında VERSION'u artır; telefonlar yeni sürümü indirir.
-const VERSION = "v8";
+const VERSION = "v9";
 const CACHE = "kupkiran-" + VERSION;
 
 const KENNEY = [

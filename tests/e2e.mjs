@@ -157,7 +157,7 @@ await step("macera: harita, kilitli bölümler, görev ve hamle", async () => {
   await sleep(100);
   assert.equal(await kk("__kk.mode"), "adventure");
   const L = adventureLevel(1);
-  assert.deepEqual(await kk("__kk.tray.map(p => p && { cells: p.cells, color: p.color })"), adventureSet(1, 0, L.grid, L.f));
+  assert.deepEqual(await kk("__kk.tray.map(p => p && { cells: p.cells, color: p.color })"), adventureSet(L, 0, L.grid));
   assert.match(await kk("document.getElementById('dailyInfo').textContent"), new RegExp(`Bölüm 1 .* ${L.moves} hamle`));
   await dragPiece(0);
   assert.equal(await kk("__kk.movesLeft"), L.moves - 1);

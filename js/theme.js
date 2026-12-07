@@ -7,7 +7,7 @@ export const THEMES = {
     palette: ["#ff6b6b", "#ffb84d", "#7bd389", "#3ec6c1", "#4d9de0", "#9b6dff", "#ff7ac6"],
     css: { bg1: "#1b1f4a", bg2: "#2c2f6e", text: "#f3f4ff", muted: "#9aa0d6", accent: "#ffcf5a",
            btn: "rgba(255,255,255,0.08)", card1: "#2d3180", card2: "#1a1d52", glow: "rgba(155,109,255,0.5)" },
-    board: "rgba(10,12,40,0.85)", cellA: "rgba(255,255,255,0.045)", cellB: "rgba(255,255,255,0.065)",
+    board: "rgba(10,12,40,0.85)", cellA: "rgba(255,255,255,0.11)", cellB: "rgba(255,255,255,0.15)",
     popStroke: "rgba(20,10,50,0.75)", popText: "#fff", font: '"Segoe UI", system-ui, sans-serif',
   },
   seker: {
@@ -15,7 +15,7 @@ export const THEMES = {
     palette: ["#ff6f91", "#ff9671", "#ffc75f", "#7fd8be", "#6ab7ff", "#b39cff", "#f78fd8"],
     css: { bg1: "#ffc8dd", bg2: "#fff0f6", text: "#6b2d5c", muted: "#b0709c", accent: "#ff5c8a",
            btn: "rgba(255,255,255,0.6)", card1: "#fff5fa", card2: "#ffd9e8", glow: "rgba(255,92,138,0.4)" },
-    board: "rgba(255,255,255,0.6)", cellA: "rgba(255,120,170,0.10)", cellB: "rgba(255,120,170,0.16)",
+    board: "rgba(255,255,255,0.6)", cellA: "rgba(255,120,170,0.20)", cellB: "rgba(255,120,170,0.28)",
     popStroke: "rgba(255,255,255,0.95)", popText: "#ff4f80", font: '"Segoe UI", system-ui, sans-serif',
   },
   orman: {
@@ -23,7 +23,7 @@ export const THEMES = {
     palette: ["#c8553d", "#f2a541", "#8cb369", "#5b8e7d", "#4f7ca0", "#a2789c", "#e0c27c"],
     css: { bg1: "#24331f", bg2: "#4a5d3a", text: "#fbf3df", muted: "#bfc7a0", accent: "#f2d16b",
            btn: "rgba(255,240,200,0.1)", card1: "#5a4632", card2: "#3a2c1f", glow: "rgba(242,209,107,0.4)" },
-    board: "rgba(48,33,20,0.88)", cellA: "rgba(255,230,180,0.05)", cellB: "rgba(255,230,180,0.08)",
+    board: "rgba(48,33,20,0.88)", cellA: "rgba(255,230,180,0.12)", cellB: "rgba(255,230,180,0.17)",
     popStroke: "rgba(40,25,10,0.85)", popText: "#fff8e0", font: 'Georgia, "Segoe UI", serif',
   },
   neon: {
@@ -31,7 +31,7 @@ export const THEMES = {
     palette: ["#ff2e88", "#ffe600", "#00ff9c", "#00e5ff", "#3d7bff", "#b84dff", "#ff7a00"],
     css: { bg1: "#05050d", bg2: "#17173a", text: "#e8f7ff", muted: "#7f8bbd", accent: "#00e5ff",
            btn: "rgba(0,229,255,0.1)", card1: "#16163a", card2: "#08081a", glow: "rgba(0,229,255,0.7)" },
-    board: "rgba(0,0,0,0.65)", cellA: "rgba(120,140,255,0.05)", cellB: "rgba(120,140,255,0.08)",
+    board: "rgba(0,0,0,0.65)", cellA: "rgba(120,140,255,0.13)", cellB: "rgba(120,140,255,0.19)",
     popStroke: "rgba(0,0,0,0.9)", popText: "#fff", font: '"Segoe UI", system-ui, sans-serif',
   },
   retro: {
@@ -40,7 +40,7 @@ export const THEMES = {
     css: { bg1: "#181425", bg2: "#262b44", text: "#ffffff", muted: "#8b9bb4", accent: "#feae34",
            btn: "rgba(255,255,255,0.08)", card1: "#3a4466", card2: "#262b44", glow: "rgba(254,174,52,0.4)",
            font: '"Courier New", Consolas, monospace' },
-    board: "#0e0b18", cellA: "rgba(255,255,255,0.04)", cellB: "rgba(255,255,255,0.065)",
+    board: "#0e0b18", cellA: "rgba(255,255,255,0.10)", cellB: "rgba(255,255,255,0.14)",
     popStroke: "#181425", popText: "#fff", font: '"Courier New", Consolas, monospace',
   },
 };
