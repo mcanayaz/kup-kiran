@@ -6,6 +6,9 @@ Tarayıcıda çalışan blok bulmaca oyunu.
 (Kod ES modüllerine bölündüğü için `index.html` dosyasını çift tıklayarak açmak artık çalışmaz; tarayıcılar `file://` üzerinden modül yüklemez.)
 
 ## Modlar
+Açılışta renkli ana menü gelir; mod oradan seçilir, sol üstteki ← ile menüye dönülür.
+
+- **🗺️ Macera:** 30 bölüm, her bölümde bir görev ve hamle sınırı: 🎯 puana ulaş, 💥 hat sil, 💎 taşlı blokları patlat, 🪨 başlangıç kayalarının hepsini sil. Kalan hamleye göre 1–3 yıldız; bölüm bitince sıradaki açılır. Her 10 bölüm bir piksel resmi (Roket, Balon, Fener) parça parça tamamlar. Bölümler sabit tohumludur, herkes için aynıdır.
 - **Klasik:** sınırsız oyun, 3 geri alma hakkı. Skor arttıkça seviye yükselir (500 / 1.500 / 3.000 / 5.000 puan) ve büyük parçalar sıklaşır.
 - **📅 Günlük:** herkes aynı başlangıç tahtasını ve aynı parça sırasını alır; seri tutulur, sonuç paylaşılabilir.
 - **⏱ Süreli:** 90 saniye; süre ilk parçayı alınca başlar. Silinen her hat +3 sn kazandırır. Seviye sistemi burada da geçerli.
@@ -14,6 +17,8 @@ Tarayıcıda çalışan blok bulmaca oyunu.
 | Dosya | İçerik |
 |---|---|
 | `js/core.js` | Saf oyun mantığı: şekiller, tahta, puan, zorluk, günlük bulmaca (DOM yok, testli) |
+| `js/menu.js` | Ana menü ve macera haritası |
+| `js/adventure.js` | Macera ilerlemesi (yıldızlar) ve resim albümü |
 | `js/game.js` | Oyun durumu, çizim, dokunma, modlar, kayıt, geri alma, kutlamalar |
 | `js/theme.js` | Temalar, tema kilitleri, blok çizimi |
 | `js/audio.js` | Ses motoru, ses paketleri, titreşim |
@@ -27,7 +32,7 @@ Tarayıcıda çalışan blok bulmaca oyunu.
 ## Testler
 ```
 npm install          # yalnızca uçtan uca test için (puppeteer-core)
-npm test             # mantık testleri (node:test, tarayıcı gerekmez)
+npm test             # mantık testleri (node:test); bir bot 30 macera bölümünün hepsini bitirebildiğini doğrular
 npm run test:e2e     # tarayıcıda duman testi (Edge/Chrome; yol için CHROME_PATH)
 ```
 

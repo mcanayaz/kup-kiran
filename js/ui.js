@@ -188,7 +188,7 @@ export function init() {
   progress.setOnUnlock(handleUnlock);
   const tap = fn => () => { Sfx.init(); fn(); };
   $("restartBtn").onclick = tap(game.newGame);
-  $("againBtn").onclick = tap(game.newGame);
+  $("againBtn").onclick = tap(game.again);
   $("undoBtn").onclick = tap(game.undo);
   $("undoOverBtn").onclick = tap(game.undo);
   window.addEventListener("keydown", e => {
@@ -222,7 +222,6 @@ export function init() {
     renderStats();
   };
 
-  document.querySelectorAll(".mode-btn").forEach(b => (b.onclick = tap(() => game.setMode(b.dataset.mode))));
   $("shareBtn").onclick = shareResult;
 
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; renderInstall(); });

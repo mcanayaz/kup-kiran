@@ -1,9 +1,10 @@
 // İstatistikler ve rozetler (yalnızca veri ve kurallar; ekranı ui.js çizer)
 import { readJSON } from "./util.js";
-import { todayStr } from "./core.js";
+import { todayStr, ADV_LEVELS } from "./core.js";
+import * as adv from "./adventure.js";
 
 export const STAT_DEFAULT = {
-  games: 0, classicGames: 0, timedGames: 0, totalScore: 0, lines: 0, blocks: 0, boardClears: 0,
+  games: 0, classicGames: 0, timedGames: 0, advGames: 0, totalScore: 0, lines: 0, blocks: 0, boardClears: 0,
   bestCombo: 0, bestMulti: 0, bestStreak: 0, dailyDates: [], themes: [],
 };
 export let stats = { ...STAT_DEFAULT, ...readJSON("kk_stats", {}) };
@@ -31,6 +32,10 @@ export const BADGES = [
   { id: "gunluk1", icon: "📅", name: "Günün Oyuncusu", desc: "İlk günlük bulmacanı bitir", test: () => stats.dailyDates.length >= 1 },
   { id: "seri3", icon: "🔥", name: "Üç Gün", desc: "3 günlük seri yap", test: () => stats.bestStreak >= 3, progress: prog(() => stats.bestStreak, 3) },
   { id: "seri7", icon: "🏆", name: "Bir Hafta", desc: "7 günlük seri yap", test: () => stats.bestStreak >= 7, progress: prog(() => stats.bestStreak, 7) },
+  { id: "macera1", icon: "🗺️", name: "Yola Çık", desc: "İlk macera bölümünü bitir", test: () => adv.completedCount() >= 1 },
+  { id: "resim1", icon: "🖼️", name: "İlk Resim", desc: "Macerada bir resmi tamamla", test: () => adv.chapterDone(0) || adv.chapterDone(1) || adv.chapterDone(2) },
+  { id: "yildiz45", icon: "⭐", name: "Yıldız Avcısı", desc: "Macerada 45 yıldız topla", test: () => adv.totalStars() >= 45, progress: prog(() => adv.totalStars(), 45) },
+  { id: "macera_tum", icon: "👑", name: "Macera Ustası", desc: `${ADV_LEVELS} bölümün hepsini bitir`, test: () => adv.completedCount() >= ADV_LEVELS, progress: prog(() => adv.completedCount(), ADV_LEVELS) },
   { id: "kasif", icon: "🎨", name: "Kâşif", desc: "5 temanın hepsini dene", test: () => stats.themes.length >= 5, progress: prog(() => stats.themes.length, 5) },
 ];
 
@@ -69,6 +74,7 @@ export function recordGameEnd({ mode, score, gameId, dailyDate, streak, usedUndo
     stats.games++;
     if (mode === "classic") stats.classicGames++;
     if (mode === "timed") stats.timedGames++;
+    if (mode === "adventure") stats.advGames++;
     stats.totalScore += score;
   }
   if (mode === "daily" && !stats.dailyDates.includes(dailyDate)) stats.dailyDates = stats.dailyDates.concat(dailyDate).slice(-400);

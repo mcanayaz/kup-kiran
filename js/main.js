@@ -5,11 +5,13 @@ import * as progress from "./progress.js";
 import * as ui from "./ui.js";
 import * as game from "./game.js";
 import * as tutorial from "./tutorial.js";
+import * as menu from "./menu.js";
 
 applyTheme(themeId);
 ui.init();
 tutorial.init();
 game.init();
+menu.init();
 probeFilePacks(ui.renderSoundList);
 progress.noteTheme(themeId);
 // Eski rekorlara göre hak edilmiş rozetleri sessizce ver
@@ -18,7 +20,7 @@ if (!localStorage.getItem("kk_tut_done")) tutorial.openTutorial();
 
 // Otomatik testler için kanca (yalnızca ?debug ile)
 if (location.search.includes("debug")) {
-  window.__kk = Object.defineProperties({ game, progress }, {
+  window.__kk = Object.defineProperties({ game, progress, menu }, {
     ...Object.getOwnPropertyDescriptors(game.debug),
     buffers: { get: () => Object.keys(Sfx.buffers).length },
     stats: { get: () => progress.stats },

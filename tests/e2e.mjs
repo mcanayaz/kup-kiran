@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import assert from "node:assert/strict";
 import puppeteer from "puppeteer-core";
-import { canPlace, shapeSize, dailySet, todayStr } from "../js/core.js";
+import { canPlace, shapeSize, dailySet, todayStr, adventureLevel, adventureSet } from "../js/core.js";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PORT = 8123;
@@ -37,6 +37,14 @@ async function step(name, fn) {
 }
 const kk = expr => page.evaluate(new Function(`return (${expr})`));
 
+// Ana menüden bir moda geçer (macera için haritada bölüm seçer)
+async function go(mode, level) {
+  if (await kk("document.getElementById('app').dataset.screen") !== "home") { await page.click("#backBtn"); await sleep(50); }
+  if (await kk("document.getElementById('app').dataset.screen") !== "home") { await page.click("#backBtn"); await sleep(50); }
+  await page.click(`.mode-card[data-go="${mode}"]`);
+  await sleep(100);
+  if (level) { await page.click(`.lvl[data-level="${level}"]`); await sleep(100); }
+}
 // Tepsideki i. parçayı geçerli ilk yere sürükler; konduğu yeri döndürür
 async function dragPiece(i) {
   const st = await page.evaluate(i => {
@@ -62,10 +70,10 @@ const filled = () => kk("__kk.grid.flat().filter(v => v !== -1).length");
 await page.goto(BASE + "?debug", { waitUntil: "networkidle0" });
 await sleep(300);
 
-await step("modüller hatasız yüklenir", async () => {
+await step("modüller hatasız yüklenir, ana menü açılır", async () => {
   assert.equal(await kk("typeof __kk"), "object");
-  assert.equal(await kk("__kk.tray.length"), 3);
-  assert.equal(await kk("document.querySelectorAll('.mode-btn').length"), 3);
+  assert.equal(await kk("document.getElementById('app').dataset.screen"), "home");
+  assert.equal(await kk("document.querySelectorAll('.mode-card').length"), 4);
   assert.equal(await kk("getComputedStyle(document.body).overflow"), "hidden"); // CSS dosyası yüklendi
 });
 
@@ -80,6 +88,9 @@ await step("tema kilitleri: başta yalnızca seçili tema açık", async () => {
 });
 
 await step("klasik: sürükle-bırak parçayı yerleştirir", async () => {
+  await go("classic");
+  assert.equal(await kk("document.getElementById('app').dataset.screen"), "play");
+  assert.equal(await kk("__kk.tray.length"), 3);
   const before = await filled();
   const p = await kk("__kk.tray[0].cells.length");
   await dragPiece(0);
@@ -90,16 +101,14 @@ await step("klasik: sürükle-bırak parçayı yerleştirir", async () => {
 });
 
 await step("günlük: parçalar tohumdan gelir", async () => {
-  await page.click('.mode-btn[data-mode="daily"]');
-  await sleep(100);
+  await go("daily");
   const tray = await kk("__kk.tray.map(p => p && { cells: p.cells, color: p.color })");
   assert.deepEqual(tray, dailySet(todayStr(), 0));
   assert.match(await kk("document.getElementById('dailyInfo').textContent"), /Günlük #/);
 });
 
 await step("süreli: süre ilk parçayla başlar, bitince oyun biter", async () => {
-  await page.click('.mode-btn[data-mode="timed"]');
-  await sleep(100);
+  await go("timed");
   assert.match(await kk("document.getElementById('dailyInfo').textContent"), /⏱ 1:30.*ilk parçayla/);
   await sleep(600);
   assert.equal(await kk("__kk.timeLeft"), 90000, "başlamadan süre akmamalı");
@@ -135,6 +144,49 @@ await step("süreli oyun kalan süreyle kaydedilir", async () => {
   assert.equal(await kk("__kk.mode"), "timed");
   const t = await kk("__kk.timeLeft");
   assert.ok(t < 90000 && t > 80000, "geri yüklenen süre: " + t);
+});
+
+await step("macera: harita, kilitli bölümler, görev ve hamle", async () => {
+  await go("adventure");
+  assert.equal(await kk("document.getElementById('app').dataset.screen"), "map");
+  assert.equal(await kk("document.querySelectorAll('.lvl').length"), 10);
+  assert.equal(await kk("document.querySelectorAll('.lvl.locked').length"), 9);
+  await page.click('.lvl[data-level="2"]'); // kilitli: açılmaz
+  assert.equal(await kk("document.getElementById('app').dataset.screen"), "map");
+  await page.click('.lvl[data-level="1"]');
+  await sleep(100);
+  assert.equal(await kk("__kk.mode"), "adventure");
+  const L = adventureLevel(1);
+  assert.deepEqual(await kk("__kk.tray.map(p => p && { cells: p.cells, color: p.color })"), adventureSet(1, 0, L.grid, L.f));
+  assert.match(await kk("document.getElementById('dailyInfo').textContent"), new RegExp(`Bölüm 1 .* ${L.moves} hamle`));
+  await dragPiece(0);
+  assert.equal(await kk("__kk.movesLeft"), L.moves - 1);
+});
+
+await step("macera: hamle bitince kaybedilir, bölüm açılmaz", async () => {
+  await page.evaluate(() => { __kk.movesLeft = 1; });
+  await dragPiece(1);
+  await sleep(1200);
+  assert.equal(await kk("document.getElementById('overTitle').textContent"), "Hamle Bitti");
+  assert.equal(await kk("document.getElementById('againBtn').textContent"), "Tekrar Dene");
+  assert.equal(await kk("localStorage.getItem('kk_adv')"), null);
+});
+
+await step("macera: kazanınca yıldız, sonraki bölüm açılır", async () => {
+  await page.click("#againBtn");
+  await sleep(100);
+  assert.equal(await kk("__kk.movesLeft"), adventureLevel(1).moves);
+  await page.evaluate(() => __kk.game.debug.winNow());
+  await sleep(1200);
+  assert.equal(await kk("document.getElementById('overTitle').textContent"), "Bölüm 1 Tamam!");
+  assert.equal(await kk("document.querySelectorAll('#overStars span:not(.off)').length"), 3);
+  assert.equal(await kk("JSON.parse(localStorage.getItem('kk_adv'))[1]"), 3);
+  assert.match(await kk("document.getElementById('againBtn').textContent"), /Sonraki Bölüm/);
+  await page.click("#menuBtn");
+  await sleep(100);
+  assert.equal(await kk("document.getElementById('app').dataset.screen"), "map");
+  assert.equal(await kk("document.querySelectorAll('.lvl.locked').length"), 8);
+  assert.equal(await kk("document.querySelectorAll('.lvl.done').length"), 1);
 });
 
 await step("konsolda hata yok", async () => { assert.deepEqual(errors, []); });

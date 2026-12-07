@@ -1,8 +1,10 @@
-// Oyun durumu, çizim, dokunma/fare girişi, modlar (klasik/günlük/süreli), kayıt ve geri alma
+// Oyun durumu, çizim, dokunma/fare girişi, modlar (klasik/günlük/süreli/macera), kayıt ve geri alma
 import {
   N, emptyGrid, isEmpty, canPlace, canPlaceAnywhere, linesAfter, shapeSize, clearPoints, BOARD_CLEAR_BONUS,
   levelFor, levelFactor, randomSet, dailyStartGrid, dailySet, todayStr, shiftDate, dayNumber,
+  ADV_LEVELS, adventureLevel, adventureSet, advProgress, advDone, starsFor,
 } from "./core.js";
+import * as adv from "./adventure.js";
 import { T, drawBlock, rr } from "./theme.js";
 import { Sfx, fx, Haptics } from "./audio.js";
 import * as progress from "./progress.js";
@@ -12,16 +14,19 @@ import { $, readJSON, easeOutBack, clamp01 } from "./util.js";
 const cv = $("cv"), ctx = cv.getContext("2d");
 const scoreEl = $("score"), bestEl = $("best"), infoEl = $("dailyInfo");
 
-export const MODES = ["classic", "daily", "timed"];
+export const MODES = ["classic", "daily", "timed", "adventure"];
 const UNDO_LIMIT = 3;                         // klasikte oyun başına geri alma hakkı
 export const TIMED_START = 90_000;            // süreli mod başlangıç süresi (ms)
 export const TIME_PER_LINE = 3_000;           // silinen her hat için eklenen süre (ms)
 
-let mode = MODES.includes(localStorage.getItem("kk_mode")) ? localStorage.getItem("kk_mode") : "classic";
+// Macera bölümü seçilerek açılır; uygulama açılışında son kalıcı moda (klasik/günlük/süreli) dönülür
+const PERSISTED = ["classic", "daily", "timed"];
+let mode = PERSISTED.includes(localStorage.getItem("kk_mode")) ? localStorage.getItem("kk_mode") : "classic";
 let grid, tray, score = 0, displayScore = 0, best = 0, combo = 0, movesSinceClear = 0, gameOver = false;
 let setIndex = 0, dailyDate = todayStr(), usedUndo = false, gameId = "", level = 0;
 let history = [], undosLeft = UNDO_LIMIT;
 let timeLeft = TIMED_START, timerStarted = false, lastSecond = -1;
+let advN = 1, advL = null, gemsLeft = [], linesCleared = 0, movesLeft = 0, flyGems = [], lastResult = null;
 let anims = [], clearing = [], particles = [], popups = [];
 let shake = 0, flash = null, drag = null, hoverPos = null;
 let gameOverTimer = null, countdownTimer = null, lastFrame = 0, infoText = "";
@@ -30,7 +35,7 @@ const boardX = 0, boardY = 0;
 
 export const getMode = () => mode;
 export const isGameOver = () => gameOver;
-const isPaused = () => document.hidden || !!document.querySelector(".overlay.show");
+const isPaused = () => document.hidden || $("app").dataset.screen !== "play" || !!document.querySelector(".overlay.show");
 
 /* ===================== Yerleşim ===================== */
 function layout() {
@@ -47,7 +52,9 @@ function layout() {
 }
 
 /* ===================== Rekor ve seri ===================== */
-function bestKey() { return mode === "daily" ? "kk_dbest_" + dailyDate : mode === "timed" ? "kk_tbest" : "kk_best"; }
+function bestKey() {
+  return mode === "daily" ? "kk_dbest_" + dailyDate : mode === "timed" ? "kk_tbest" : mode === "adventure" ? "kk_abest_" + advN : "kk_best";
+}
 const loadBest = () => +localStorage.getItem(bestKey()) || 0;
 export function currentStreak() {
   const last = localStorage.getItem("kk_streak_last");
@@ -69,7 +76,7 @@ function saveGame() {
   if (gameOver) { localStorage.removeItem(saveKey()); return; }
   localStorage.setItem(saveKey(), JSON.stringify({
     v: 1, date: dailyDate, grid, score, combo, movesSinceClear, setIndex, undosLeft, usedUndo, gameId,
-    timeLeft, timerStarted,
+    timeLeft, timerStarted, advN, gemsLeft, linesCleared, movesLeft,
     tray: tray.map(p => p && { cells: p.cells, color: p.color }),
     history: mode === "classic" ? history : [],
   }));
@@ -78,13 +85,15 @@ function loadGame() {
   const s = readJSON(saveKey(), null);
   if (!s || s.v !== 1) return false;
   if (mode === "daily" && s.date !== todayStr()) return false;
+  if (mode === "adventure" && s.advN !== advN) return false;
   resetTransient();
   dailyDate = mode === "daily" ? s.date : todayStr();
   grid = s.grid; score = displayScore = s.score; combo = s.combo; movesSinceClear = s.movesSinceClear;
   setIndex = s.setIndex; undosLeft = s.undosLeft; history = s.history || [];
   usedUndo = !!s.usedUndo; gameId = s.gameId || "eski";
   timeLeft = s.timeLeft ?? TIMED_START; timerStarted = !!s.timerStarted;
-  level = mode === "daily" ? 0 : levelFor(score);
+  gemsLeft = s.gemsLeft || []; linesCleared = s.linesCleared || 0; movesLeft = s.movesLeft ?? 0;
+  level = mode === "daily" || mode === "adventure" ? 0 : levelFor(score);
   const born = performance.now() - 2000; // geri yüklenen parçalar animasyonsuz görünsün
   tray = s.tray.map(p => p && { cells: p.cells, color: p.color, born });
   best = loadBest(); bestEl.textContent = Math.max(best, score); scoreEl.textContent = score;
@@ -94,8 +103,8 @@ function loadGame() {
 }
 function resetTransient() {
   clearTimeout(gameOverTimer); clearInterval(countdownTimer);
-  anims = []; clearing = []; particles = []; popups = [];
-  gameOver = false; drag = null; hoverPos = null; flash = null; lastSecond = -1;
+  anims = []; clearing = []; particles = []; popups = []; flyGems = [];
+  gameOver = false; lastResult = null; drag = null; hoverPos = null; flash = null; lastSecond = -1;
   $("overlay").classList.remove("show");
 }
 
@@ -104,7 +113,8 @@ export function newGame() {
   resetTransient();
   if (mode === "daily") dailyDate = todayStr();
   setIndex = 0;
-  grid = mode === "daily" ? dailyStartGrid(dailyDate) : emptyGrid();
+  grid = mode === "daily" ? dailyStartGrid(dailyDate) : mode === "adventure" ? advL.grid.map(r => r.slice()) : emptyGrid();
+  if (mode === "adventure") { gemsLeft = advL.gems.slice(); linesCleared = 0; movesLeft = advL.moves; }
   score = displayScore = 0; combo = 0; movesSinceClear = 0; level = 0;
   best = loadBest(); bestEl.textContent = best;
   history = []; undosLeft = mode === "classic" ? UNDO_LIMIT : 0;
@@ -114,20 +124,40 @@ export function newGame() {
   updateScoreEl(true);
   syncUndo(); syncMode();
   saveGame();
+  if (mode === "adventure") popups.push({ text: goalText(), x: W / 2, y: boardSize * 0.45, t: performance.now() + 150, size: 30, color: "accent" });
 }
 function makeSet() {
   const born = performance.now();
   // Günlük mod zorluktan etkilenmez: herkes aynı parçaları alır
-  const set = mode === "daily" ? dailySet(dailyDate, setIndex++) : randomSet(grid, levelFactor(level));
+  const set = mode === "daily" ? dailySet(dailyDate, setIndex++)
+    : mode === "adventure" ? adventureSet(advN, setIndex++, grid, advL.f)
+    : randomSet(grid, levelFactor(level));
   return set.map(p => ({ ...p, born }));
 }
 
 export function setMode(m) {
-  if (m === mode || !MODES.includes(m)) return;
+  if (!PERSISTED.includes(m)) return;
+  if (m === mode) { if (gameOver) newGame(); return; } // biten oyuna dönülünce yenisi başlar
   if (!gameOver) saveGame();
   mode = m; localStorage.setItem("kk_mode", m);
   if (!loadGame()) newGame();
-  Sfx.play("pick");
+}
+// Macera bölümünü açar; aynı bölümün yarım kalmış oyunu varsa oradan devam eder
+export function startAdventure(n) {
+  if (!adv.isUnlocked(n)) return;
+  if (!gameOver) saveGame();
+  mode = "adventure"; advN = n; advL = adventureLevel(n);
+  if (!loadGame()) newGame();
+}
+// Oyun sonu ana düğmesi: kazanılan bölümden sonra sıradakine geç, yoksa yeniden oyna
+export function again() {
+  if (mode === "adventure" && lastResult?.won && advN < ADV_LEVELS) startAdventure(advN + 1);
+  else newGame();
+}
+const advState = () => ({ score, lines: linesCleared, gems: gemsLeft });
+function goalText() {
+  const [cur, t] = advProgress(advL, advState());
+  return { score: `🎯 ${cur}/${t} puan`, lines: `💥 ${cur}/${t} hat`, gems: `💎 ${cur}/${t} taş`, clear: `🪨 ${cur}/${t} kaya` }[advL.type];
 }
 
 function infoLine() {
@@ -137,6 +167,7 @@ function infoLine() {
     const st = currentStreak();
     return `Günlük #${dayNumber(dailyDate)} · ${label}` + (st ? ` · 🔥 ${st} gün` : "") + " · geri alma yok";
   }
+  if (mode === "adventure") return `Bölüm ${advN} · ${goalText()} · ${movesLeft} hamle`;
   const lv = `Seviye ${level + 1}`;
   if (mode === "timed") {
     const s = Math.ceil(Math.max(0, timeLeft) / 1000);
@@ -148,10 +179,9 @@ function updateInfo(force = false) {
   const t = infoLine();
   if (force || t !== infoText) { infoEl.textContent = t; infoText = t; }
   infoEl.classList.toggle("timed", mode === "timed");
-  infoEl.classList.toggle("low", mode === "timed" && timerStarted && !gameOver && timeLeft < 10_000);
+  infoEl.classList.toggle("low", !gameOver && (mode === "timed" ? timerStarted && timeLeft < 10_000 : mode === "adventure" && movesLeft <= 3));
 }
 function syncMode() {
-  document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
   updateInfo(true);
   $("undoBtn").style.display = mode === "classic" ? "" : "none";
 }
@@ -220,6 +250,15 @@ function place(i, r0, c0) {
       clearing.push({ r, c, color: grid[r][c], t: now, delay: Math.hypot(r - cr, c - cc) * 28 });
       grid[r][c] = -1;
     }
+    if (mode === "adventure") {
+      linesCleared += n;
+      const got = gemsLeft.filter(k => toClear.has(k));
+      if (got.length) {
+        gemsLeft = gemsLeft.filter(k => !toClear.has(k));
+        got.forEach((k, j) => flyGems.push({ r: Math.floor(k / N), c: k % N, t: now + j * 60, kind: advL.type }));
+        setTimeout(() => fx("badge"), 200);
+      }
+    }
     fx("clear", n, combo);
     shake = reduceMotion ? 0 : Math.min(4 + n * 3, 16);
     popups.push({ text: "+" + gained, x: boardX + cc * cell, y: boardY + cr * cell, t: now, size: 30 + n * 4 });
@@ -246,6 +285,12 @@ function place(i, r0, c0) {
   progress.recordMove({ cells: p.cells.length, n, combo, boardClear, score, mode, usedUndo });
   checkLevelUp(now);
   updateScoreEl();
+  if (mode === "adventure") {
+    movesLeft--;
+    if (advDone(advL, advState())) endGame("win", 900);
+    else if (movesLeft <= 0) endGame("outOfMoves", 900);
+    updateInfo();
+  }
   if (tray.every(x => x === null)) {
     tray = makeSet();
     setTimeout(() => Sfx.play("newSet"), 120);
@@ -256,7 +301,7 @@ function place(i, r0, c0) {
 }
 
 function checkLevelUp(now) {
-  if (mode === "daily") return;
+  if (mode === "daily" || mode === "adventure") return;
   const l = levelFor(score);
   if (l <= level) return;
   level = l;
@@ -282,18 +327,28 @@ function endGame(reason, delay) {
   gameOverTimer = setTimeout(() => showGameOver(reason), delay);
 }
 function showGameOver(reason) {
-  fx("gameOver");
-  const daily = mode === "daily", timed = mode === "timed";
+  const daily = mode === "daily", timed = mode === "timed", adventure = mode === "adventure", won = reason === "win";
+  fx(won ? "boardClear" : "gameOver");
   const nb = score > best;
   if (nb) { best = score; localStorage.setItem(bestKey(), best); bestEl.textContent = best; }
+  let pictureDone = false, starCount = 0;
+  if (adventure && won) {
+    starCount = starsFor(movesLeft, advL.moves);
+    pictureDone = adv.recordStars(advN, starCount).pictureCompleted;
+  }
+  lastResult = { won };
   if (daily) recordDailyFinish();
   progress.recordGameEnd({ mode, score, gameId, dailyDate, streak: currentStreak(), usedUndo });
-  $("overTitle").textContent = daily ? `Günlük #${dayNumber(dailyDate)} Bitti`
+  $("overTitle").textContent = adventure ? (won ? `Bölüm ${advN} Tamam!` : reason === "outOfMoves" ? "Hamle Bitti" : "Yer Kalmadı")
+    : daily ? `Günlük #${dayNumber(dailyDate)} Bitti`
     : timed ? (reason === "timeUp" ? "Süre Doldu!" : "Hamle Kalmadı") : "Oyun Bitti";
   $("finalScore").textContent = score;
-  $("newBest").textContent = nb ? (daily ? "Bugünün rekoru!" : "Yeni rekor!") : "";
+  $("newBest").textContent = pictureDone ? `🖼️ Resim tamamlandı: ${adv.PICTURES[adv.chapterOf(advN)].name}!`
+    : adventure ? "" : nb ? (daily ? "Bugünün rekoru!" : "Yeni rekor!") : "";
+  $("overStars").innerHTML = won ? [1, 2, 3].map(k => `<span class="${k <= starCount ? "" : "off"}">★</span>`).join("") : "";
   $("shareBtn").style.display = daily ? "" : "none";
-  $("againBtn").textContent = daily ? "Tekrar Dene" : "Tekrar Oyna";
+  $("againBtn").textContent = adventure ? (won && advN < ADV_LEVELS ? "Sonraki Bölüm ▶" : won ? "Tekrar Oyna" : "Tekrar Dene")
+    : daily ? "Tekrar Dene" : "Tekrar Oyna";
   const res = $("dailyResult");
   clearInterval(countdownTimer);
   if (daily) {
@@ -302,11 +357,15 @@ function showGameOver(reason) {
     const toMidnight = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n; };
     const tick = () => { res.innerHTML = `Bugünün en iyisi: <b>${best}</b> · 🔥 Seri: <b>${st} gün</b><br>Yeni bulmaca: <b>${fmt(toMidnight())}</b>`; };
     tick(); countdownTimer = setInterval(tick, 1000);
+  } else if (adventure) {
+    res.innerHTML = won ? `Kalan hamle: <b>${movesLeft}</b>` : `Görev: <b>${goalText()}</b>`;
   } else if (timed) {
     res.innerHTML = `En iyi süreli skor: <b>${best}</b> · Seviye <b>${level + 1}</b>`;
   } else res.innerHTML = "";
-  $("overlay").classList.add("show");
-  if (nb && score > 0) setTimeout(() => confetti({ count: 200, colors: T.palette }), 200);
+  if ($("app").dataset.screen === "play") $("overlay").classList.add("show"); // menüye dönüldüyse üstüne açılmasın
+  if (pictureDone) setTimeout(() => { confetti({ count: 260, colors: T.palette }); fx("levelUp"); }, 200);
+  else if (won) setTimeout(() => confetti({ count: 120, colors: T.palette }), 200);
+  else if (nb && score > 0 && !adventure) setTimeout(() => confetti({ count: 200, colors: T.palette }), 200);
   syncMode(); syncUndo();
 }
 function updateScoreEl(instant) {
@@ -346,6 +405,7 @@ function drawBoard(now) {
     }
     const inPrev = preview && preview.has(r * N + c);
     drawBlock(ctx, x, y, s, inPrev ? dragColor : v, 1, inPrev);
+    if (mode === "adventure" && gemsLeft.includes(r * N + c)) drawGem(x + s / 2, y + s / 2, s, advL.type);
   }
   if (preview) {
     const p = tray[drag.i];
@@ -371,6 +431,40 @@ function drawBoard(now) {
     }
     ctx.restore();
   }
+}
+// Görev işaretleri: taş (elmas) ya da kaya
+function drawGem(cx, cy, s, kind, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(cx, cy);
+  if (kind === "clear") {
+    ctx.fillStyle = "rgba(40,30,50,0.45)";
+    rr(ctx, -s * 0.36, -s * 0.36, s * 0.72, s * 0.72, s * 0.12); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = Math.max(1.5, s * 0.05);
+    ctx.beginPath(); ctx.moveTo(-s * 0.2, -s * 0.25); ctx.lineTo(0, -s * 0.02); ctx.lineTo(-s * 0.08, s * 0.22);
+    ctx.moveTo(0, -s * 0.02); ctx.lineTo(s * 0.22, s * 0.06); ctx.stroke();
+  } else {
+    const k = s * 0.3;
+    const g = ctx.createLinearGradient(0, -k, 0, k);
+    g.addColorStop(0, "#e8fbff"); g.addColorStop(0.5, "#5ee0ff"); g.addColorStop(1, "#2b7bff");
+    ctx.fillStyle = g; ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, s * 0.05);
+    ctx.beginPath(); ctx.moveTo(0, -k); ctx.lineTo(k * 0.85, 0); ctx.lineTo(0, k); ctx.lineTo(-k * 0.85, 0); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    ctx.beginPath(); ctx.moveTo(-k * 0.3, -k * 0.35); ctx.lineTo(0, -k * 0.7); ctx.lineTo(k * 0.15, -k * 0.35); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+// Toplanan taşlar görev satırına doğru uçar
+function drawFlyGems(now) {
+  for (const f of flyGems) {
+    const k = clamp01((now - f.t) / 650);
+    if (k <= 0) continue;
+    const e = k * k;
+    const x0 = boardX + f.c * cell + cell / 2, y0 = boardY + f.r * cell + cell / 2;
+    drawGem(x0 + (W / 2 - x0) * e, y0 + (-cell * 1.4 - y0) * e - Math.sin(k * Math.PI) * cell, cell * (1 + 0.3 * Math.sin(k * Math.PI)), f.kind, 1 - k * 0.6);
+  }
+  flyGems = flyGems.filter(f => now - f.t < 650);
 }
 function drawFlash(now) {
   if (!flash) return;
@@ -495,6 +589,7 @@ function frame(now) {
   ctx.restore();
   drawTray(now);
   drawParticles();
+  drawFlyGems(now);
   drawDrag();
   drawPopups(now);
   anims = anims.filter(a => now - a.t < 200);
@@ -576,5 +671,7 @@ export function init() {
 export const debug = {
   get tray() { return tray; }, get grid() { return grid; }, get cell() { return cell; },
   get level() { return level; }, get mode() { return mode; },
+  get gemsLeft() { return gemsLeft; }, get movesLeft() { return movesLeft; }, set movesLeft(v) { movesLeft = v; },
+  winNow() { if (mode === "adventure" && !gameOver) endGame("win", 300); },
   get timeLeft() { return timeLeft; }, set timeLeft(v) { timeLeft = v; },
 };

@@ -43,13 +43,6 @@ header { display: flex; align-items: center; justify-content: space-between; }
   display: block; margin: 12px auto 0; background: none; border: none; cursor: pointer;
   color: var(--accent); font-weight: 700; font-size: 15px; font-family: var(--font); text-decoration: underline;
 }
-.modes { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
-.mode-btn {
-  border: none; cursor: pointer; padding: 7px 16px; border-radius: 999px;
-  background: var(--btn); color: var(--muted); font-weight: 700; font-size: 14px; font-family: var(--font);
-  transition: background .2s, color .2s;
-}
-.mode-btn.active { background: var(--accent); color: #1b1f4a; }
 .daily-info { text-align: center; font-size: 13px; color: var(--muted); margin-top: 6px; min-height: 18px; font-weight: 600; }
 .daily-result { color: var(--muted); font-size: 14px; line-height: 1.6; }
 .daily-result b { color: var(--text); }
@@ -176,4 +169,78 @@ canvas { display: block; touch-action: none; }
 @media (prefers-reduced-motion: reduce) {
   .daily-info.low { animation: none; }
   .overlay, .card, .toast { animation-duration: .01s !important; }
+}
+
+/* ===== Ekranlar: ana menü, macera haritası, oyun ===== */
+.screen { display: none; flex: 1; min-height: 0; flex-direction: column; }
+#app[data-screen="home"] #home, #app[data-screen="map"] #map, #app[data-screen="play"] #play { display: flex; }
+#app[data-screen="home"] .not-home, #app:not([data-screen="play"]) .game-only { display: none; }
+.hdr-left { display: flex; align-items: center; gap: 10px; }
+#play { animation: screenIn .25s ease; }
+#home, #map { animation: screenIn .25s ease; overflow-y: auto; }
+@keyframes screenIn { from { opacity: 0; transform: translateY(8px); } }
+
+.logo { text-align: center; margin: 3vh 0 3vh; font-size: 38px; font-weight: 900; letter-spacing: 0; line-height: 1.3; }
+.logo span { display: inline-block; min-width: 1.15em; padding: 0 4px; margin: 3px; border-radius: 10px; color: #fff;
+  text-shadow: 0 2px 0 rgba(0,0,0,.25); box-shadow: inset 0 -5px 0 rgba(0,0,0,.2), 0 4px 0 rgba(0,0,0,.2);
+  animation: logoPop .5s cubic-bezier(.3,1.6,.5,1) both; }
+.logo span:nth-of-type(8n+1) { background: #ff6b6b; animation-delay: .00s; }
+.logo span:nth-of-type(8n+2) { background: #ffb84d; animation-delay: .05s; }
+.logo span:nth-of-type(8n+3) { background: #ffd93d; color: #5a4300; animation-delay: .10s; }
+.logo span:nth-of-type(8n+4) { background: #6bcb77; animation-delay: .15s; }
+.logo span:nth-of-type(8n+5) { background: #4d96ff; animation-delay: .20s; }
+.logo span:nth-of-type(8n+6) { background: #9b6dff; animation-delay: .25s; }
+.logo span:nth-of-type(8n+7) { background: #ff6bd6; animation-delay: .30s; }
+.logo span:nth-of-type(8n+8) { background: #2ec4b6; animation-delay: .35s; }
+@keyframes logoPop { from { transform: scale(0) rotate(-20deg); } }
+
+.menu { display: flex; flex-direction: column; gap: 14px; padding: 0 4px 16px; }
+.mode-card {
+  display: flex; align-items: center; gap: 16px; width: 100%; padding: 18px 20px; border: none; border-radius: 22px;
+  cursor: pointer; text-align: left; color: #fff; font-family: var(--font);
+  box-shadow: 0 6px 0 rgba(0,0,0,.25), 0 10px 24px rgba(0,0,0,.25); transition: transform .12s, box-shadow .12s;
+  animation: cardIn .4s ease both;
+}
+.mode-card:nth-child(2) { animation-delay: .06s; } .mode-card:nth-child(3) { animation-delay: .12s; } .mode-card:nth-child(4) { animation-delay: .18s; }
+@keyframes cardIn { from { opacity: 0; transform: translateY(16px); } }
+.mode-card:hover { filter: brightness(1.08); }
+.mode-card:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.25); }
+.mode-card .ic { font-size: 38px; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 18px; background: rgba(255,255,255,.22); flex-shrink: 0; }
+.mode-card .tx { display: flex; flex-direction: column; gap: 3px; }
+.mode-card b { font-size: 22px; text-shadow: 0 2px 0 rgba(0,0,0,.18); }
+.mode-card small { font-size: 13px; font-weight: 600; opacity: .92; }
+.mode-card.adv { background: linear-gradient(135deg, #ff5fa2, #9b6dff); padding: 24px 20px; }
+.mode-card.adv b { font-size: 26px; }
+.mode-card.classic { background: linear-gradient(135deg, #3fa9f5, #2e5bff); }
+.mode-card.daily { background: linear-gradient(135deg, #ffb340, #ff6b4a); }
+.mode-card.timed { background: linear-gradient(135deg, #2ed3a0, #1b9e8f); }
+
+/* Macera haritası */
+.map-title { text-align: center; margin: 6px 0 10px; font-size: 24px; }
+.map-pic { position: relative; margin: 0 auto 10px; padding: 10px; border-radius: 18px; background: var(--btn); }
+.map-pic canvas { display: block; margin: 0 auto; }
+.map-pic-name { text-align: center; font-weight: 700; font-size: 14px; color: var(--muted); margin-top: 6px; }
+.chapters { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; }
+.chapters button { border: none; cursor: pointer; padding: 6px 14px; border-radius: 999px; font-family: var(--font);
+  font-weight: 700; font-size: 13px; background: var(--btn); color: var(--muted); }
+.chapters button.active { background: var(--accent); color: #1b1f4a; }
+.chapters button:disabled { opacity: .4; cursor: default; }
+.levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 0 4px 16px; }
+.lvl { aspect-ratio: 1; border: none; border-radius: 16px; cursor: pointer; font-family: var(--font); font-weight: 800; font-size: 18px;
+  color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: linear-gradient(160deg, #ff7eb3, #9b6dff); box-shadow: 0 4px 0 rgba(0,0,0,.25); transition: transform .1s; }
+.lvl:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+.lvl .st { font-size: 10px; letter-spacing: -1px; color: #ffe08a; min-height: 12px; }
+.lvl.done { background: linear-gradient(160deg, #6bcb77, #2ec4b6); }
+.lvl.next { animation: lvlPulse 1.2s ease-in-out infinite; outline: 3px solid var(--accent); }
+.lvl.locked { background: var(--btn); color: var(--muted); cursor: default; box-shadow: none; }
+@keyframes lvlPulse { 50% { transform: scale(1.07); } }
+
+.stars { font-size: 38px; letter-spacing: 4px; color: #ffcf5a; min-height: 0; text-shadow: 0 3px 0 rgba(0,0,0,.2); }
+.stars:empty { display: none; }
+.stars .off { color: rgba(255,255,255,.18); }
+.muted-link { color: var(--muted) !important; font-size: 14px !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .logo span, .mode-card, #home, #map, #play, .lvl.next { animation: none; }
 }

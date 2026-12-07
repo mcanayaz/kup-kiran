@@ -143,11 +143,13 @@ export function dayNumber(ds) { const [y, m, d] = ds.split("-").map(Number); ret
 /* ---------- Günlük bulmaca ---------- */
 // Aynı tarih herkes için aynı başlangıç tahtasını ve aynı set sırasını verir
 export function dailyStartGrid(date) {
-  const grid = emptyGrid();
-  const rand = mulberry32(hashStr(date + ":board"));
+  return scatterShapes(emptyGrid(), mulberry32(hashStr(date + ":board")), 4);
+}
+// Tahtaya hat tamamlamayan küçük (2-4 hücre) şekiller serpiştirir
+function scatterShapes(grid, rand, count) {
   const small = SHAPES.filter(s => s.cells.length >= 2 && s.cells.length <= 4);
   let placed = 0, tries = 0;
-  while (placed < 4 && tries++ < 300) {
+  while (placed < count && tries++ < 300 * count) {
     const sh = small[Math.floor(rand() * small.length)].cells, col = Math.floor(rand() * COLORS);
     const r0 = Math.floor(rand() * N), c0 = Math.floor(rand() * N);
     if (!canPlace(grid, sh, r0, c0)) continue;
@@ -161,4 +163,53 @@ export function dailyStartGrid(date) {
 export function dailySet(date, index) {
   const rand = mulberry32(hashStr(date + ":set:" + index));
   return [makePiece(rand), makePiece(rand), makePiece(rand)];
+}
+
+/* ---------- Macera ---------- */
+// Her bölüm sabit tohumdan üretilir: aynı bölüm herkes için aynı tahtayla ve aynı parçalarla başlar.
+// Görev türleri: score (puana ulaş), lines (hat sil), gems (taşları topla),
+// clear (başlangıçtaki taş blokların hepsini sil: tüm başlangıç hücreleri "taş" sayılır)
+export const ADV_LEVELS = 30;
+export const ADV_PER_PICTURE = 10;
+const ADV_PATTERN = ["score", "gems", "lines", "gems", "clear"];
+
+export function adventureLevel(n) {
+  const rand = mulberry32(hashStr("macera:" + n));
+  const tier = Math.floor((n - 1) / 5);                 // 0..5: her 5 bölümde zorlaşır
+  const type = ADV_PATTERN[(n - 1) % 5];
+  const f = Math.min(1, tier * 0.1);                   // büyük parça sıklığı
+  let grid = emptyGrid(), gems = [], target = 1, moves;
+  if (type === "score") { target = 150 + tier * 50; moves = 22 + tier * 4; }
+  else if (type === "lines") { target = 5 + Math.round(tier * 1.6); moves = 20 + tier * 4; }
+  else if (type === "gems") {
+    grid = scatterShapes(grid, rand, 3 + Math.floor(tier / 2));
+    const filled = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (grid[r][c] !== -1) filled.push(r * N + c);
+    const want = Math.min(filled.length, 3 + tier);
+    while (gems.length < want) {
+      const k = filled.splice(Math.floor(rand() * filled.length), 1)[0];
+      gems.push(k);
+    }
+    gems.sort((a, b) => a - b);
+    target = gems.length; moves = 16 + tier * 4;
+  } else {
+    grid = scatterShapes(grid, rand, 2 + Math.floor(tier / 2));
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (grid[r][c] !== -1) gems.push(r * N + c);
+    target = gems.length; moves = 16 + tier * 3;
+  }
+  return { n, type, target, moves, grid, gems, f };
+}
+export function adventureSet(n, index, grid, f) {
+  return randomSet(grid, f, mulberry32(hashStr(`macera:${n}:set:${index}`)));
+}
+// s: { score, lines, gems (kalan taş indeksleri) }
+export function advProgress(L, s) {
+  const cur = L.type === "score" ? s.score : L.type === "lines" ? s.lines
+    : L.gems.length - s.gems.length;
+  return [Math.min(cur, L.target), L.target];
+}
+export const advDone = (L, s) => { const [c, t] = advProgress(L, s); return c >= t; };
+// Kalan hamle oranına göre 1-3 yıldız
+export function starsFor(movesLeft, moves) {
+  return movesLeft >= moves * 0.35 ? 3 : movesLeft >= moves * 0.15 ? 2 : 1;
 }
