@@ -5,6 +5,7 @@ import * as progress from "./progress.js";
 import * as game from "./game.js";
 import { openTutorial } from "./tutorial.js";
 import { $, fmtN } from "./util.js";
+import { t, LANGS, lang, setLang } from "./i18n.js";
 
 const GAME_URL = "https://mcanayaz.github.io/kup-kiran/";
 const settingsEl = $("settings"), statsOv = $("statsOv");
@@ -26,10 +27,28 @@ function handleUnlock(fresh, silent) {
   const after = progress.badgeCount(), before = after - fresh.length;
   const themes = Object.keys(THEMES).filter(id => THEME_UNLOCK[id] > before && THEME_UNLOCK[id] <= after);
   const queue = [
-    ...fresh.map(b => () => { showToast(b.icon, "Yeni rozet", b.name); fx("badge"); }),
-    ...themes.map(id => () => { showToast("🎨", "Yeni tema açıldı", THEMES[id].name); fx("badge"); }),
+    ...fresh.map(b => () => { showToast(b.icon, t("toast.badge"), b.name); fx("badge"); }),
+    ...themes.map(id => () => { showToast("🎨", t("toast.theme"), THEMES[id].name); fx("badge"); }),
   ];
   queue.forEach((f, i) => setTimeout(f, 500 + i * 900));
+}
+
+/* ===================== Dil ===================== */
+function renderLangRow() {
+  const row = $("langRow");
+  row.innerHTML = "";
+  for (const [id, label] of Object.entries(LANGS)) {
+    const b = document.createElement("button");
+    b.textContent = label; b.dataset.lang = id;
+    b.className = id === lang ? "active" : "";
+    b.onclick = () => {
+      Sfx.play("pick");
+      if (!setLang(id)) return;
+      game.saveNow();                 // yarım oyun kaybolmasın
+      location.reload();              // tüm metinler yeni dilde yeniden kurulur
+    };
+    row.appendChild(b);
+  }
 }
 
 /* ===================== Tema ===================== */
@@ -58,9 +77,9 @@ function renderThemeGrid() {
     if (!open) {
       const lock = document.createElement("div");
       lock.className = "lock";
-      lock.textContent = `🔒 ${THEME_UNLOCK[id]} rozet`;
+      lock.textContent = t("set.lock", { n: THEME_UNLOCK[id] });
       card.appendChild(lock);
-      card.title = `${THEME_UNLOCK[id]} rozet topladığında açılır (şu an ${count})`;
+      card.title = t("set.lockT", { n: THEME_UNLOCK[id], c: count });
     }
     card.onclick = () => {
       if (!open) { fx("invalid"); return; }
@@ -84,11 +103,11 @@ export function renderSoundList() {
     let desc = pack.desc;
     if (pack.files) {
       const n = Object.keys(fileStatus[id] || {}).length, total = uniqueFiles(pack).length;
-      desc = ok ? `Gerçek kayıtlar (CC0) — ${n}/${total} ses yüklendi` : "Dosyalar bulunamadı — README'deki adımlarla sounds/kenney klasörüne kur";
+      desc = ok ? t("set.kenneyOk", { n, t: total }) : t("set.kenneyNo");
     }
     row.innerHTML = `<div class="grow"><div class="name">${pack.name}</div><div class="desc">${desc}</div></div>`;
     const btn = document.createElement("button");
-    btn.className = "play-btn"; btn.innerHTML = PLAY_ICO; btn.title = "Dinle";
+    btn.className = "play-btn"; btn.innerHTML = PLAY_ICO; btn.title = t("set.listen");
     btn.disabled = !ok;
     btn.onclick = e => { e.stopPropagation(); previewPack(id); };
     row.appendChild(btn);
@@ -111,18 +130,18 @@ function previewPack(id) {
 function renderStats() {
   const s = progress.stats, badges = progress.badges, B = progress.BADGES;
   const tiles = [
-    [fmtN(s.games), "Bitirilen oyun"],
-    [fmtN(+localStorage.getItem("kk_best") || 0), "En iyi skor (klasik)"],
-    [fmtN(+localStorage.getItem("kk_tbest") || 0), "En iyi skor (süreli)"],
-    [s.games ? fmtN(Math.round(s.totalScore / s.games)) : "–", "Ortalama skor"],
-    [fmtN(s.lines), "Silinen hat"],
-    ["x" + s.bestCombo, "En uzun kombo"],
-    [fmtN(s.bestMulti), "Tek hamlede en çok hat"],
-    [fmtN(s.boardClears), "Tahta temizleme"],
-    [fmtN(s.blocks), "Yerleştirilen blok"],
-    [fmtN(s.dailyDates.length), "Günlük oynanan gün"],
-    [s.bestStreak + " gün", "En uzun günlük seri"],
-    [fmtN(s.timedGames), "Süreli oyun"],
+    [fmtN(s.games), t("st.games")],
+    [fmtN(+localStorage.getItem("kk_best") || 0), t("st.bestC")],
+    [fmtN(+localStorage.getItem("kk_tbest") || 0), t("st.bestT")],
+    [s.games ? fmtN(Math.round(s.totalScore / s.games)) : "–", t("st.avg")],
+    [fmtN(s.lines), t("st.lines")],
+    ["x" + s.bestCombo, t("st.combo")],
+    [fmtN(s.bestMulti), t("st.multi")],
+    [fmtN(s.boardClears), t("st.clears")],
+    [fmtN(s.blocks), t("st.blocks")],
+    [fmtN(s.dailyDates.length), t("st.days")],
+    [t("st.days.v", { n: s.bestStreak }), t("st.streak")],
+    [fmtN(s.timedGames), t("st.timed")],
   ];
   $("statGrid").innerHTML = tiles
     .map(([v, l]) => `<div class="stat-tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
@@ -145,9 +164,9 @@ function renderInstall() {
   box.innerHTML = "";
   if (isStandalone() || window.Capacitor?.isNativePlatform?.()) { sec.style.display = "none"; return; }
   if (installPrompt) {
-    box.textContent = "Ana ekrana ekle, çevrimdışı da oyna.";
+    box.textContent = t("inst.prompt");
     const b = document.createElement("button");
-    b.className = "main-btn"; b.textContent = "Uygulamayı Yükle";
+    b.className = "main-btn"; b.textContent = t("inst.btn");
     b.onclick = async () => {
       installPrompt.prompt();
       await installPrompt.userChoice;
@@ -155,9 +174,9 @@ function renderInstall() {
     };
     box.appendChild(b);
   } else if (isIOS) {
-    box.innerHTML = "Yüklemek için Safari'de <b>Paylaş</b> düğmesine, ardından <b>Ana Ekrana Ekle</b>'ye dokun.";
+    box.innerHTML = t("inst.ios");
   } else {
-    box.textContent = "Tarayıcı menüsünden \"Ana ekrana ekle\" / \"Uygulamayı yükle\" seçeneğini kullan.";
+    box.textContent = t("inst.other");
   }
   sec.style.display = "";
 }
@@ -166,16 +185,16 @@ function renderInstall() {
 async function shareResult() {
   const btn = $("shareBtn");
   const { day, score, streak } = game.shareInfo();
-  const text = `Block Bloom Günlük #${day}: ${score} puan` + (streak > 1 ? ` · 🔥 ${streak} günlük seri` : "");
+  const text = t("share.text", { day, score }) + (streak > 1 ? t("share.streak", { n: streak }) : "");
   const url = location.protocol.startsWith("http") ? location.origin + location.pathname : GAME_URL;
   try {
     if (navigator.share) { await navigator.share({ title: "Block Bloom", text, url }); return; }
   } catch (e) { if (e.name === "AbortError") return; }
   try {
     await navigator.clipboard.writeText(text + "\n" + url);
-    btn.textContent = "Panoya kopyalandı!";
-  } catch { btn.textContent = "Kopyalanamadı"; }
-  setTimeout(() => (btn.textContent = "Paylaş"), 1600);
+    btn.textContent = t("share.copied");
+  } catch { btn.textContent = t("share.fail"); }
+  setTimeout(() => (btn.textContent = t("over.share")), 1600);
 }
 
 function syncMute() {
@@ -197,7 +216,7 @@ export function init() {
   $("muteBtn").onclick = tap(() => { Sfx.setMuted(!Sfx.muted); syncMute(); });
   syncMute();
 
-  $("settingsBtn").onclick = tap(() => { settingsEl.classList.add("show"); renderThemeGrid(); renderSoundList(); renderInstall(); });
+  $("settingsBtn").onclick = tap(() => { settingsEl.classList.add("show"); renderLangRow(); renderThemeGrid(); renderSoundList(); renderInstall(); });
   $("closeSettings").onclick = () => settingsEl.classList.remove("show");
   closeOnBackdrop(settingsEl);
 
@@ -217,7 +236,7 @@ export function init() {
   $("closeStats").onclick = () => statsOv.classList.remove("show");
   closeOnBackdrop(statsOv);
   $("resetStats").onclick = () => {
-    if (!confirm("İstatistikler ve rozetler silinsin mi? Rekorların, kayıtlı oyunların ve kullandığın temalar kalır.")) return;
+    if (!confirm(t("stats.resetQ"))) return;
     progress.resetProgress(themeId);
     renderStats();
   };

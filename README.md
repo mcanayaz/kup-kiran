@@ -26,6 +26,7 @@ Açılışta renkli ana menü gelir; mod oradan seçilir, sol üstteki ← ile m
 | `js/ui.js` | Ayarlar, istatistik ekranı, bildirimler, PWA kurulumu |
 | `js/tutorial.js` | "Nasıl oynanır?" anlatımı |
 | `js/fxlayer.js` | Tam ekran konfeti katmanı |
+| `js/i18n.js` | Türkçe / İngilizce sözlük; dil Ayarlar → Dil'den seçilir (ilk açılışta cihaz dili) |
 | `js/main.js` | Giriş noktası |
 | `css/style.css` | Stiller |
 

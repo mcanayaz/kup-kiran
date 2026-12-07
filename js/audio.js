@@ -1,4 +1,5 @@
 // Ses motoru (Web Audio), ses paketleri ve titreşim
+import { t } from "./i18n.js";
 
 export const Sfx = {
   ctx: null, master: null,
@@ -90,7 +91,6 @@ const st = (base, semis) => base * Math.pow(2, semis / 12);
 
 export const SOUND_PACKS = {
   klasik: {
-    name: "Klasik", desc: "Yumuşak tıklar ve parlak arpejler",
     pick:    S => S.tone(520, 0.08, { vol: 0.25, slide: 780 }),
     drop:    S => S.tone(300, 0.07, { vol: 0.15, slide: 200 }),
     place:   S => { S.tone(170, 0.14, { type: "triangle", vol: 0.45, slide: 85 }); S.noise(0.06, { vol: 0.12, freq: 900 }); },
@@ -113,7 +113,6 @@ export const SOUND_PACKS = {
     tick:    S => S.tone(1400, 0.03, { type: "square", vol: 0.05 }),
   },
   retro: {
-    name: "Retro 8-bit", desc: "Kare dalga, atari salonu havası",
     pick:    S => S.tone(660, 0.05, { type: "square", vol: 0.1, slide: 990 }),
     drop:    S => S.tone(440, 0.06, { type: "square", vol: 0.08, slide: 220 }),
     place:   S => { S.tone(220, 0.08, { type: "square", vol: 0.14, slide: 110 }); S.noise(0.05, { vol: 0.1, freq: 400, type: "lowpass" }); },
@@ -128,7 +127,6 @@ export const SOUND_PACKS = {
     gameOver: S => [0, -1, -2, -3, -5, -7, -12].forEach((s, i) => S.tone(st(330, s), 0.14, { type: "square", vol: 0.12, delay: i * 0.12 })),
   },
   marimba: {
-    name: "Marimba", desc: "Ahşap vurmalı, sıcak ve sakin",
     _hit(S, f, vol, delay = 0) {
       S.tone(f, 0.35, { vol, delay, attack: 0.002 });
       S.tone(f * 4, 0.08, { vol: vol * 0.25, delay, attack: 0.002 });
@@ -147,7 +145,6 @@ export const SOUND_PACKS = {
     gameOver(S) { [7, 4, 0, -5].forEach((s, i) => this._hit(S, st(330, s), 0.3, i * 0.22)); },
   },
   kristal: {
-    name: "Kristal", desc: "Cam çanlar, uzun parıltılı yankı",
     _bell(S, f, vol, delay = 0, dur = 0.9) {
       S.tone(f, dur, { vol, delay, attack: 0.003 });
       S.tone(f, dur * 0.9, { vol: vol * 0.6, delay, detune: 7 });
@@ -167,7 +164,6 @@ export const SOUND_PACKS = {
     gameOver(S) { [12, 7, 3, 0].forEach((s, i) => this._bell(S, st(392, s), 0.12, i * 0.25, 1.2)); },
   },
   kenney: {
-    name: "Kenney Arayüz Sesleri", desc: "Gerçek kayıtlar (CC0)",
     // Kenney "Interface Sounds" eşleşmeleri (süre/perde ölçümüne göre seçildi).
     // Dizi = her çalışta rastgele varyant. Yüklenemeyen olay sentez sese düşer.
     dir: "sounds/kenney/",
@@ -202,6 +198,9 @@ export const SOUND_PACKS = {
     },
   },
 };
+for (const id in SOUND_PACKS) Object.defineProperties(SOUND_PACKS[id], {
+  name: { get: () => t("snd." + id) }, desc: { get: () => t("sndD." + id) },
+});
 
 // Varsayılan: Kenney. Eski kayıtlı seçimler bir kez Kenney'e taşınır.
 if (localStorage.getItem("kk_sound_v") !== "2") { localStorage.setItem("kk_sound", "kenney"); localStorage.setItem("kk_sound_v", "2"); }

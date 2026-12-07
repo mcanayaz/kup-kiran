@@ -273,3 +273,10 @@ canvas { display: block; touch-action: none; }
 .chapters > * + * { margin-left: 8px; }
 .lvl > * + * { margin-top: 2px; }
 .goals > * + * { margin-left: 26px; }
+
+/* Dil seçimi */
+.lang-row { display: flex; }
+.lang-row > * + * { margin-left: 8px; }
+.lang-row button { flex: 1; padding: 10px; border-radius: 12px; border: 2px solid transparent; cursor: pointer;
+  background: var(--btn); color: var(--text); font-family: var(--font); font-weight: 700; font-size: 15px; }
+.lang-row button.active { border-color: var(--accent); background: rgba(255,207,90,.15); }

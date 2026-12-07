@@ -5,6 +5,7 @@ import {
   ADV_LEVELS, adventureLevel, adventureSet, advProgress, advDone, starsFor,
 } from "./core.js";
 import * as adv from "./adventure.js";
+import { t, locale } from "./i18n.js";
 import { T, drawBlock, rr } from "./theme.js";
 import { Sfx, fx, Haptics } from "./audio.js";
 import * as progress from "./progress.js";
@@ -158,10 +159,9 @@ export function again() {
   else newGame();
 }
 const advState = () => ({ score, lines: linesCleared, got });
-const GOAL_LABEL = { score: "puan", lines: "hat", d: "elmas", s: "yıldız", h: "kalp", r: "kaya" };
 const GOAL_ICON = { score: "🎯", lines: "💥", d: "💎", s: "⭐", h: "❤️", r: "🪨" };
 function goalText() {
-  return advProgress(advL, advState()).map(g => `${GOAL_ICON[g.key]} ${g.target} ${GOAL_LABEL[g.key]}`).join(" · ");
+  return advProgress(advL, advState()).map(g => `${GOAL_ICON[g.key]} ${g.target} ${t("goal." + g.key)}`).join(" · ");
 }
 // Üstteki görev sayacı: her hedef için simge + kalan adet (bitince ✓)
 let goalsKey = "";
@@ -204,15 +204,15 @@ function goalTarget(kind) {
 function infoLine() {
   if (mode === "daily") {
     const [y, m, d] = dailyDate.split("-").map(Number);
-    const label = new Date(y, m - 1, d).toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
+    const label = new Date(y, m - 1, d).toLocaleDateString(locale, { day: "numeric", month: "long" });
     const st = currentStreak();
-    return `Günlük #${dayNumber(dailyDate)} · ${label}` + (st ? ` · 🔥 ${st} gün` : "") + " · geri alma yok";
+    return t("info.daily", { n: dayNumber(dailyDate), date: label }) + (st ? t("info.streak", { n: st }) : "") + t("info.noUndo");
   }
-  if (mode === "adventure") return `Bölüm ${advN} · ${movesLeft} hamle kaldı`;
-  const lv = `Seviye ${level + 1}`;
+  if (mode === "adventure") return t("info.adv", { n: advN, m: movesLeft });
+  const lv = t("info.level", { n: level + 1 });
   if (mode === "timed") {
     const s = Math.ceil(Math.max(0, timeLeft) / 1000);
-    return `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} · ${lv}` + (timerStarted || gameOver ? "" : " · ilk parçayla başlar");
+    return `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} · ${lv}` + (timerStarted || gameOver ? "" : t("info.timerHint"));
   }
   return lv;
 }
@@ -253,8 +253,8 @@ export function undo() {
   level = levelFor(score);
   clearing = []; particles = []; clearInterval(countdownTimer);
   bestEl.textContent = Math.max(best, score);
-  popups = popups.filter(p => p.text !== "Geri alındı");
-  popups.push({ text: "Geri alındı", x: W / 2, y: boardSize * 0.5, t: now, size: 30, color: "accent" });
+  popups = popups.filter(p => p.text !== t("pop.undo"));
+  popups.push({ text: t("pop.undo"), x: W / 2, y: boardSize * 0.5, t: now, size: 30, color: "accent" });
   clearTimeout(gameOverTimer);
   gameOver = false;
   $("overlay").classList.remove("show");
@@ -307,20 +307,19 @@ function place(i, r0, c0) {
     fx("clear", n, combo);
     shake = reduceMotion ? 0 : Math.min(4 + n * 3, 16);
     popups.push({ text: "+" + gained, x: boardX + cc * cell, y: boardY + cr * cell, t: now, size: 30 + n * 4 });
-    const words = ["", "", "Güzel!", "Harika!", "Muhteşem!", "Efsane!"];
-    if (n >= 2) popups.push({ text: words[Math.min(n, 5)], x: W / 2, y: boardSize * 0.42, t: now + 80, size: 42, color: "accent" });
-    if (combo > 1) popups.push({ text: "Kombo x" + combo, x: W / 2, y: boardSize * 0.56, t: now + 160, size: 30, color: 6 });
+    if (n >= 2) popups.push({ text: t("pop.w" + Math.min(n, 5)), x: W / 2, y: boardSize * 0.42, t: now + 80, size: 42, color: "accent" });
+    if (combo > 1) popups.push({ text: t("pop.combo", { n: combo }), x: W / 2, y: boardSize * 0.56, t: now + 160, size: 30, color: 6 });
     // Kutlama: büyük silmede ya da uzun komboda ekran parlaması
     if (n >= 3 || combo >= 3) flash = { t: now, strength: Math.min(0.5, 0.12 + 0.07 * Math.max(n, combo)) * (reduceMotion ? 0.5 : 1) };
     if (mode === "timed") {
       timeLeft += n * TIME_PER_LINE;
-      popups.push({ text: `+${(n * TIME_PER_LINE) / 1000} sn`, x: W / 2, y: boardSize * 0.7, t: now + 120, size: 26, color: 3 });
+      popups.push({ text: t("pop.sec", { n: (n * TIME_PER_LINE) / 1000 }), x: W / 2, y: boardSize * 0.7, t: now + 120, size: 26, color: 3 });
     }
     if (isEmpty(grid)) {
       boardClear = true;
       score += BOARD_CLEAR_BONUS;
       fx("boardClear");
-      popups.push({ text: `Tahta Temiz! +${BOARD_CLEAR_BONUS}`, x: W / 2, y: boardSize * 0.3, t: now + 300, size: 34, color: 2 });
+      popups.push({ text: t("pop.clean", { n: BOARD_CLEAR_BONUS }), x: W / 2, y: boardSize * 0.3, t: now + 300, size: 34, color: 2 });
       setTimeout(() => confetti({ count: 140, colors: T.palette }), 250);
     }
   } else {
@@ -350,7 +349,7 @@ function checkLevelUp(now) {
   const l = levelFor(score);
   if (l <= level) return;
   level = l;
-  popups.push({ text: `Seviye ${l + 1}!`, x: W / 2, y: boardSize * 0.2, t: now + 250, size: 36, color: "accent" });
+  popups.push({ text: t("pop.level", { n: l + 1 }), x: W / 2, y: boardSize * 0.2, t: now + 250, size: 36, color: "accent" });
   setTimeout(() => {
     fx("levelUp");
     const r = cv.getBoundingClientRect();
@@ -384,28 +383,28 @@ function showGameOver(reason) {
   lastResult = { won };
   if (daily) recordDailyFinish();
   progress.recordGameEnd({ mode, score, gameId, dailyDate, streak: currentStreak(), usedUndo });
-  $("overTitle").textContent = adventure ? (won ? `Bölüm ${advN} Tamam!` : reason === "outOfMoves" ? "Hamle Bitti" : "Yer Kalmadı")
-    : daily ? `Günlük #${dayNumber(dailyDate)} Bitti`
-    : timed ? (reason === "timeUp" ? "Süre Doldu!" : "Hamle Kalmadı") : "Oyun Bitti";
+  $("overTitle").textContent = adventure ? (won ? t("over.advWin", { n: advN }) : reason === "outOfMoves" ? t("over.outOfMoves") : t("over.noSpace"))
+    : daily ? t("over.daily", { n: dayNumber(dailyDate) })
+    : timed ? (reason === "timeUp" ? t("over.timeUp") : t("over.noMoves")) : t("over.title");
   $("finalScore").textContent = score;
-  $("newBest").textContent = pictureDone ? `🖼️ Resim tamamlandı: ${adv.PICTURES[adv.chapterOf(advN)].name}!`
-    : adventure ? "" : nb ? (daily ? "Bugünün rekoru!" : "Yeni rekor!") : "";
+  $("newBest").textContent = pictureDone ? t("over.picture", { name: adv.PICTURES[adv.chapterOf(advN)].name })
+    : adventure ? "" : nb ? (daily ? t("over.dailyBest") : t("over.newBest")) : "";
   $("overStars").innerHTML = won ? [1, 2, 3].map(k => `<span class="${k <= starCount ? "" : "off"}">★</span>`).join("") : "";
   $("shareBtn").style.display = daily ? "" : "none";
-  $("againBtn").textContent = adventure ? (won && advN < ADV_LEVELS ? "Sonraki Bölüm ▶" : won ? "Tekrar Oyna" : "Tekrar Dene")
-    : daily ? "Tekrar Dene" : "Tekrar Oyna";
+  $("againBtn").textContent = adventure ? (won && advN < ADV_LEVELS ? t("over.next") : won ? t("over.again") : t("over.retry"))
+    : daily ? t("over.retry") : t("over.again");
   const res = $("dailyResult");
   clearInterval(countdownTimer);
   if (daily) {
     const st = currentStreak();
     const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(v => String(v).padStart(2, "0")).join(":"); };
     const toMidnight = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n; };
-    const tick = () => { res.innerHTML = `Bugünün en iyisi: <b>${best}</b> · 🔥 Seri: <b>${st} gün</b><br>Yeni bulmaca: <b>${fmt(toMidnight())}</b>`; };
+    const tick = () => { res.innerHTML = t("over.dailyRes", { best, st, t: fmt(toMidnight()) }); };
     tick(); countdownTimer = setInterval(tick, 1000);
   } else if (adventure) {
-    res.innerHTML = won ? `Kalan hamle: <b>${movesLeft}</b>` : `Görev: <b>${goalText()}</b>`;
+    res.innerHTML = won ? t("over.movesLeft", { n: movesLeft }) : t("over.goal", { g: goalText() });
   } else if (timed) {
-    res.innerHTML = `En iyi süreli skor: <b>${best}</b> · Seviye <b>${level + 1}</b>`;
+    res.innerHTML = t("over.timedRes", { best, lv: level + 1 });
   } else res.innerHTML = "";
   if ($("app").dataset.screen === "play") $("overlay").classList.add("show"); // menüye dönüldüyse üstüne açılmasın
   if (pictureDone) setTimeout(() => { confetti({ count: 260, colors: T.palette }); fx("levelUp"); }, 200);

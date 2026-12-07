@@ -4,6 +4,7 @@ import * as adv from "./adventure.js";
 import * as game from "./game.js";
 import { Sfx } from "./audio.js";
 import { $, fmtN } from "./util.js";
+import { t } from "./i18n.js";
 
 const app = $("app");
 let mapChapter = 0;
@@ -21,13 +22,13 @@ export const back = () => show(app.dataset.screen === "play" && game.getMode() =
 function renderHome() {
   const n = adv.nextLevel();
   $("subAdventure").textContent = adv.completedCount()
-    ? `Bölüm ${n} · ⭐ ${adv.totalStars()}/${ADV_LEVELS * 3}`
-    : "Görevleri bitir, resimleri tamamla";
-  $("subClassic").textContent = `En iyi: ${fmtN(+localStorage.getItem("kk_best") || 0)} · 3 geri alma`;
+    ? t("home.advProg", { n, s: adv.totalStars(), max: ADV_LEVELS * 3 })
+    : t("home.advNew");
+  $("subClassic").textContent = t("home.classic", { best: fmtN(+localStorage.getItem("kk_best") || 0) });
   const today = todayStr(), doneToday = localStorage.getItem("kk_streak_last") === today;
   const streak = doneToday ? +localStorage.getItem("kk_streak") || 0 : 0;
-  $("subDaily").textContent = `#${dayNumber(today)} · ` + (doneToday ? `✅ Bugün bitti · 🔥 ${streak} gün` : "Herkes aynı bulmacayı oynar");
-  $("subTimed").textContent = `En iyi: ${fmtN(+localStorage.getItem("kk_tbest") || 0)} · 90 saniye`;
+  $("subDaily").textContent = `#${dayNumber(today)} · ` + (doneToday ? t("home.dailyDone", { n: streak }) : t("home.dailyNew"));
+  $("subTimed").textContent = t("home.timed", { best: fmtN(+localStorage.getItem("kk_tbest") || 0) });
 }
 
 function renderMap() {
@@ -72,7 +73,7 @@ function drawPicture() {
     g.fillRect(p.x * cs + 1, p.y * cs + 1, cs - 2, cs - 2);
   }
   const done = adv.chapterDone(mapChapter);
-  $("picName").textContent = done ? `🖼️ ${adv.PICTURES[mapChapter].name} tamamlandı!` : `Resim: %${Math.round((shown / px.length) * 100)}`;
+  $("picName").textContent = done ? t("map.picDone", { name: adv.PICTURES[mapChapter].name }) : t("map.picProg", { p: Math.round((shown / px.length) * 100) });
 }
 
 export function init() {

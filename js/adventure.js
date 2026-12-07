@@ -2,11 +2,11 @@
 // İlerleme istatistik sıfırlamasından etkilenmez: rekorlar gibi ayrı anahtarda (kk_adv) tutulur.
 import { readJSON } from "./util.js";
 import { ADV_LEVELS, ADV_PER_PICTURE } from "./core.js";
+import { t } from "./i18n.js";
 
 // Her 10 bölüm bir resmi tamamlar. "." boş; diğer harfler renk tablosundan.
 export const PICTURES = [
   {
-    name: "Roket",
     colors: { R: "#ff5d5d", W: "#f4f6ff", B: "#4d9de0", O: "#ff9f1c", Y: "#ffd93d" },
     art: [
       ".....RR.....",
@@ -24,7 +24,6 @@ export const PICTURES = [
     ],
   },
   {
-    name: "Balon",
     colors: { R: "#ff5d8f", Y: "#ffd93d", N: "#a0673a" },
     art: [
       "....RRRR....",
@@ -42,7 +41,6 @@ export const PICTURES = [
     ],
   },
   {
-    name: "Fener",
     colors: { R: "#ff5d5d", W: "#f4f6ff", Y: "#ffd93d", G: "#8d99ae", B: "#4d9de0" },
     art: [
       ".....YY.....",
@@ -60,6 +58,7 @@ export const PICTURES = [
     ],
   },
 ];
+PICTURES.forEach((p, i) => Object.defineProperty(p, "name", { get: () => t("pic." + i) }));
 
 let stars = readJSON("kk_adv", {}); // { bölümNo: 1..3 }
 const save = () => localStorage.setItem("kk_adv", JSON.stringify(stars));

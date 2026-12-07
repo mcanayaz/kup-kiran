@@ -1,5 +1,6 @@
 // Giriş noktası: modülleri bağlar ve oyunu başlatır
 import { themeId, applyTheme } from "./theme.js";
+import { applyStatic } from "./i18n.js";
 import { Sfx, probeFilePacks } from "./audio.js";
 import * as progress from "./progress.js";
 import * as ui from "./ui.js";
@@ -8,6 +9,7 @@ import * as tutorial from "./tutorial.js";
 import * as menu from "./menu.js";
 import { isNative, initNative } from "./native.js";
 
+applyStatic();
 applyTheme(themeId);
 ui.init();
 tutorial.init();

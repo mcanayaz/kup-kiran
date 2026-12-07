@@ -1,4 +1,5 @@
 // "Nasıl oynanır?" — 3 adımlı animasyonlu anlatım
+import { t as tx } from "./i18n.js";
 import { shapeSize } from "./core.js";
 import { T, drawBlock, rr } from "./theme.js";
 import { Sfx } from "./audio.js";
@@ -6,27 +7,24 @@ import { $, lerp, easeInOut } from "./util.js";
 
 const TUT_STEPS = [
   {
-    title: "Sürükle ve bırak",
-    text: "Alttaki parçalardan birini tutup tahtaya sürükle. Parçalar döndürülemez, göründüğü gibi yerleşir.",
     base: [[3, 0, 0], [3, 1, 0], [2, 0, 0], [3, 6, 4], [3, 7, 4], [2, 7, 4]],
     piece: { cells: [[0, 0], [0, 1], [1, 0], [1, 1]], color: 5, to: [1, 3] },
     clear: [],
   },
   {
-    title: "Satırı ya da sütunu doldur",
-    text: "Dolan satır ve sütunlar patlar, puan kazanırsın. Aynı anda birden fazla hat silersen puan katlanır.",
     base: [[3, 0, 0], [3, 1, 1], [3, 2, 2], [3, 3, 3], [3, 4, 4], [3, 7, 6], [2, 0, 1], [2, 1, 1]],
     piece: { cells: [[0, 0], [0, 1]], color: 2, to: [3, 5] },
     clear: [3], popup: "+10",
   },
   {
-    title: "Kombo yap, yer açık tut",
-    text: "Üst üste silmeler kombo yapar. Hiçbir parça sığmayınca oyun biter. Süreli modda her silme sana zaman kazandırır.",
     base: [0, 1, 2, 3, 5, 6, 7].flatMap((c, i) => [[2, c, i % 7], [3, c, (i + 3) % 7]]).concat([[1, 0, 5]]),
     piece: { cells: [[0, 0], [1, 0]], color: 6, to: [2, 4] },
-    clear: [2, 3], popup: "+40 Harika!",
+    clear: [2, 3], popup: "+40 !",
   },
 ];
+TUT_STEPS.forEach((st, i) => Object.defineProperties(st, {
+  title: { get: () => tx("tut.t" + i) }, text: { get: () => tx("tut.x" + i) },
+}));
 let tutStep = 0, tutRAF = 0, tutStart = 0;
 const tutEl = $("tutorial");
 const tutCv = $("tutCv"), tg = tutCv.getContext("2d");
@@ -96,11 +94,11 @@ function drawTut(t) {
     tg.font = `800 22px ${T.font}`; tg.textAlign = "center"; tg.textBaseline = "middle";
     tg.lineJoin = "round"; tg.lineWidth = 5; tg.strokeStyle = T.popStroke;
     tg.strokeText(st.popup, TW / 2, yMid - q * 24);
-    tg.fillStyle = T.css.accent; tg.fillText(st.popup, TW / 2, yMid - q * 24);
+    tg.fillStyle = T.css.accent; tg.fillText(st.popup.replace("!", tx("tut.great")), TW / 2, yMid - q * 24);
     tg.restore();
   }
   tg.font = `600 12px ${T.font}`; tg.textAlign = "center"; tg.fillStyle = T.css.muted;
-  if (t < 0.12) tg.fillText("parçayı tut", TW / 2, TH - 8);
+  if (t < 0.12) tg.fillText(tx("tut.hold"), TW / 2, TH - 8);
 }
 
 function tutLoop(now) {
@@ -113,7 +111,7 @@ function showTutStep(i) {
   $("tutTitle").textContent = st.title;
   $("tutText").textContent = st.text;
   document.querySelectorAll("#tutDots span").forEach((d, k) => d.classList.toggle("on", k === i));
-  $("tutNext").textContent = i === TUT_STEPS.length - 1 ? "Başla" : "İleri";
+  $("tutNext").textContent = i === TUT_STEPS.length - 1 ? tx("tut.start") : tx("tut.next");
   tutStart = performance.now();
 }
 export function openTutorial() {

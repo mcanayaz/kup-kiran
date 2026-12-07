@@ -28,7 +28,8 @@ await page.setViewport({ width: 400, height: 800, deviceScaleFactor: 2 });
 const errors = [];
 page.on("pageerror", e => errors.push(e.message));
 page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
-await page.evaluateOnNewDocument(() => { try { localStorage.setItem("kk_tut_done", "1"); } catch {} });
+// Dil sabit: testler Türkçe metinleri denetler (İngilizce ayrı adımda)
+await page.evaluateOnNewDocument(() => { try { localStorage.setItem("kk_tut_done", "1"); if (!localStorage.getItem("kk_lang")) localStorage.setItem("kk_lang", "tr"); } catch {} });
 
 let passed = 0;
 async function step(name, fn) {
@@ -211,6 +212,25 @@ await step("macera: taşlı satır silinince taş toplanır, sayaç düşer", as
   assert.equal(await kk("__kk.got.d"), 1);
   assert.equal(await kk("__kk.marks[56]"), null);
   assert.equal(await kk("+document.querySelector('#goals .goal[data-key=d] b').textContent"), goalD - 1);
+});
+
+await step("dil: ayarlardan İngilizceye geçilir, kayıt korunur", async () => {
+  await go("classic");
+  const before = await kk("JSON.stringify(__kk.grid)");
+  await page.click("#settingsBtn"); await sleep(150);
+  assert.equal(await kk("document.querySelectorAll('#langRow button').length"), 2);
+  await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.click('#langRow button[data-lang="en"]')]);
+  await sleep(300);
+  assert.equal(await kk("document.documentElement.lang"), "en");
+  assert.equal(await kk("document.querySelector('.mode-card[data-go=classic] b').textContent"), "Classic");
+  assert.equal(await kk("document.getElementById('subAdventure').textContent.length > 0"), true);
+  await go("classic");
+  assert.equal(await kk("JSON.stringify(__kk.grid)"), before);
+  assert.match(await kk("document.getElementById('dailyInfo').textContent"), /^Level \d/);
+  await page.click("#statsBtn"); await sleep(150);
+  assert.match(await kk("document.querySelector('#statGrid .l').textContent"), /Games finished/);
+  assert.match(await kk("document.querySelector('#badgeGrid .bdg .n').textContent"), /First Step/);
+  await page.click("#closeStats");
 });
 
 await step("konsolda hata yok", async () => { assert.deepEqual(errors, []); });
