@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.mcanayaz.blockbloom",
+  "appName": "Block Bloom",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#1a1d52"
+  }
+}

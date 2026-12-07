@@ -6,12 +6,14 @@ import * as ui from "./ui.js";
 import * as game from "./game.js";
 import * as tutorial from "./tutorial.js";
 import * as menu from "./menu.js";
+import { isNative, initNative } from "./native.js";
 
 applyTheme(themeId);
 ui.init();
 tutorial.init();
 game.init();
 menu.init();
+initNative();
 probeFilePacks(ui.renderSoundList);
 progress.noteTheme(themeId);
 // Eski rekorlara göre hak edilmiş rozetleri sessizce ver
@@ -28,7 +30,8 @@ if (location.search.includes("debug")) {
   });
 }
 
-if ("serviceWorker" in navigator && location.protocol !== "file:") {
+// Android uygulamasında dosyalar zaten pakette: service worker gerekmez
+if ("serviceWorker" in navigator && location.protocol !== "file:" && !isNative) {
   // Yeni sürüm kurulup devreye girince sayfayı bir kez yenile: güncelleme tek açılışta görünür.
   // İlk kurulumda (önceden denetleyen yokken) yenileme yapılmaz.
   const hadController = !!navigator.serviceWorker.controller;

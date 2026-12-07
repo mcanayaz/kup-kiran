@@ -143,7 +143,7 @@ const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platfo
 function renderInstall() {
   const sec = $("installSection"), box = $("installBox");
   box.innerHTML = "";
-  if (isStandalone()) { sec.style.display = "none"; return; }
+  if (isStandalone() || window.Capacitor?.isNativePlatform?.()) { sec.style.display = "none"; return; }
   if (installPrompt) {
     box.textContent = "Ana ekrana ekle, çevrimdışı da oyna.";
     const b = document.createElement("button");
@@ -166,10 +166,10 @@ function renderInstall() {
 async function shareResult() {
   const btn = $("shareBtn");
   const { day, score, streak } = game.shareInfo();
-  const text = `Küp Kıran Günlük #${day}: ${score} puan` + (streak > 1 ? ` · 🔥 ${streak} günlük seri` : "");
+  const text = `Block Bloom Günlük #${day}: ${score} puan` + (streak > 1 ? ` · 🔥 ${streak} günlük seri` : "");
   const url = location.protocol.startsWith("http") ? location.origin + location.pathname : GAME_URL;
   try {
-    if (navigator.share) { await navigator.share({ title: "Küp Kıran", text, url }); return; }
+    if (navigator.share) { await navigator.share({ title: "Block Bloom", text, url }); return; }
   } catch (e) { if (e.name === "AbortError") return; }
   try {
     await navigator.clipboard.writeText(text + "\n" + url);

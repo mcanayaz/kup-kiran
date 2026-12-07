@@ -39,8 +39,10 @@ const isPaused = () => document.hidden || $("app").dataset.screen !== "play" || 
 
 /* ===================== Yerleşim ===================== */
 function layout() {
-  const stage = $("stage");
-  W = Math.min(stage.clientWidth, 432, stage.clientHeight / 1.45);
+  const stage = $("stage"), cs = getComputedStyle(stage);
+  // Kullanılabilir yükseklik: dolgu hariç. Tuval yüksekliği = W * (1 + (0.6 + 3.2) / N) (tahta + boşluk + tepsi)
+  const availH = Math.max(0, stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)); // ekran gizliyken 0
+  W = Math.min(stage.clientWidth, 432, availH / (1 + 3.8 / N));
   boardSize = W; cell = boardSize / N;
   trayY = boardSize + cell * 0.6;
   trayH = cell * 3.2;

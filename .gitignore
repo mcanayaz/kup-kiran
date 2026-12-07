@@ -1,3 +1,5 @@
 .DS_Store
 Thumbs.db
 node_modules/
+# Android paketine kopyalanan web dosyaları (npm run build:www üretir)
+www/

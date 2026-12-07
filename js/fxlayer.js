@@ -3,7 +3,7 @@
 export const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const cv = document.createElement("canvas");
-cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40";
+cv.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:40";
 document.body.appendChild(cv);
 const g = cv.getContext("2d");
 let parts = [], running = false;

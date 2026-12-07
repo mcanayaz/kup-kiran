@@ -1,4 +1,4 @@
-# Küp Kıran
+# Block Bloom
 
 Tarayıcıda çalışan blok bulmaca oyunu.
 
@@ -83,3 +83,23 @@ Hangi olayın hangi dosyayı çaldığı `js/audio.js` içinde `SOUND_PACKS.kenn
 ## Lisanslar
 - Ses efektleri: [Kenney "Interface Sounds"](https://kenney.nl/assets/interface-sounds), CC0 (kamu malı).
 - Diğer tüm kod, grafik ve sentez sesler bu projeye aittir.
+
+## Android uygulaması (Capacitor)
+Web kodunun aynısı Capacitor 6 ile Android uygulamasına paketlenir (`android/` klasörü). Uygulama kimliği `io.github.mcanayaz.blockbloom`.
+
+Gerekenler: Android SDK (platform 34) ve JDK 17 (Android Studio'nun `jbr` klasöründeki yeterli).
+
+```
+npm install
+npm run android:sync                 # web dosyalarını www/ altına kopyalar ve android/ projesine aktarır
+cd android
+set JAVA_HOME=C:\Program Files\Android\Android Studio\jbr
+gradlew assembleDebug                # → android/app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+- Web'de bir değişiklik yaptıktan sonra `npm run android:sync` ve yeniden derleme gerekir.
+- İkon ve açılış ekranı kaynakları `assets/` klasöründe; değiştirince `npx capacitor-assets generate --android`.
+- Antivirüs HTTPS taraması (ör. Avast) Gradle indirmelerinde "PKIX path building failed" hatası verirse, antivirüsün kök sertifikasını eklediğin bir truststore kopyasıyla derle: `gradlew assembleDebug -Djavax.net.ssl.trustStore=<dosya> -Djavax.net.ssl.trustStorePassword=changeit`.
+- Uygulamada Android geri tuşu: pencereyi kapatır → oyundan menüye döner → ana menüde uygulamadan çıkar.
+- CSS eski WebView'lara (Chrome 83) uyumlu tutulur: flex `gap`, `inset`, `aspect-ratio` gibi yeni özellikler yedeksiz kullanılmamalı.
