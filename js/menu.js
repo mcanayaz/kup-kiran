@@ -2,7 +2,7 @@
 import { ADV_LEVELS, ADV_PER_PICTURE, dayNumber, todayStr } from "./core.js";
 import * as adv from "./adventure.js";
 import * as game from "./game.js";
-import { Sfx } from "./audio.js";
+import { Sfx, Music } from "./audio.js";
 import { $, fmtN } from "./util.js";
 import { t } from "./i18n.js";
 
@@ -11,6 +11,7 @@ let mapChapter = 0;
 
 export function show(screen) {
   app.dataset.screen = screen;
+  Music.setWanted(screen !== "play");
   if (screen === "home") renderHome();
   if (screen === "map") renderMap();
   if (screen === "play") window.dispatchEvent(new Event("resize")); // tuval görünür olunca boyutlansın

@@ -214,6 +214,24 @@ await step("macera: taşlı satır silinince taş toplanır, sayaç düşer", as
   assert.equal(await kk("+document.querySelector('#goals .goal[data-key=d] b').textContent"), goalD - 1);
 });
 
+await step("menü müziği: menüde çalar, oyunda durur, ayardan kapanır", async () => {
+  const music = () => page.evaluate(() => import("./js/audio.js").then(m => m.Music.playing));
+  if (await kk("document.getElementById('app').dataset.screen") !== "home") { await page.click("#backBtn"); await sleep(50); }
+  if (await kk("document.getElementById('app').dataset.screen") !== "home") { await page.click("#backBtn"); await sleep(50); }
+  await page.mouse.click(5, 700); await sleep(100); // ilk dokunuş sesi açar
+  assert.equal(await music(), true);
+  await go("classic");
+  assert.equal(await music(), false);
+  await page.click("#backBtn"); await sleep(50);
+  assert.equal(await music(), true);
+  await page.click("#settingsBtn"); await sleep(150);
+  await page.click("#musicToggle"); await sleep(50);
+  assert.equal(await music(), false);
+  assert.equal(await kk("localStorage.getItem('kk_music')"), "0");
+  await page.click("#musicToggle");
+  await page.click("#closeSettings");
+});
+
 await step("dil: ayarlardan İngilizceye geçilir, kayıt korunur", async () => {
   await go("classic");
   const before = await kk("JSON.stringify(__kk.grid)");

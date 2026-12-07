@@ -6,6 +6,8 @@ Tarayıcıda çalışan blok bulmaca oyunu.
 (Kod ES modüllerine bölündüğü için `index.html` dosyasını çift tıklayarak açmak artık çalışmaz; tarayıcılar `file://` üzerinden modül yüklemez.)
 
 ## Modlar
+Ana menüde kodla üretilen sakin bir müzik çalar (Ayarlar → Menü müziği ile kapatılır; ses düğmesi ve ses seviyesi de etkiler).
+
 Açılışta renkli ana menü gelir; mod oradan seçilir, sol üstteki ← ile menüye dönülür.
 
 - **🗺️ Macera:** 30 bölüm; her bölüm tahtada dağınık küplerle başlar, bir görev ve hamle sınırı vardır: 🎯 puana ulaş, 💥 hat sil, 💎⭐❤️ taş topla (taşlar tahtada ve tepsideki parçaların üstünde gelir; taşlı küp silinen bir hatta patlarsa toplanır, üstteki sayaç düşer), 🪨 başlangıç kayalarının hepsini kır. Kalan hamleye göre 1–3 yıldız; bölüm bitince sıradaki açılır. Her 10 bölüm bir piksel resmi (Roket, Balon, Fener) parça parça tamamlar. Bölümler sabit tohumludur ve üretilirken bir bot tarafından çözülebilirlikleri denetlenir.
@@ -100,7 +102,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 - Web'de bir değişiklik yaptıktan sonra `npm run android:sync` ve yeniden derleme gerekir.
-- İkon ve açılış ekranı kaynakları `assets/` klasöründe; değiştirince `npx capacitor-assets generate --android`.
+- Simge kaynağı `icons/icon.svg` (bloklardan çiçek). Android katmanları `assets/icon-foreground.png` ve `assets/icon-background.png`; değiştirince `npx capacitor-assets generate --android`, ardından `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher*.xml` dosyalarındaki `inset` satırlarını kaldır (araç simgeyi gereksiz küçültüyor).
 - Antivirüs HTTPS taraması (ör. Avast) Gradle indirmelerinde "PKIX path building failed" hatası verirse, antivirüsün kök sertifikasını eklediğin bir truststore kopyasıyla derle: `gradlew assembleDebug -Djavax.net.ssl.trustStore=<dosya> -Djavax.net.ssl.trustStorePassword=changeit`.
 - Uygulamada Android geri tuşu: pencereyi kapatır → oyundan menüye döner → ana menüde uygulamadan çıkar.
 - CSS eski WebView'lara (Chrome 83) uyumlu tutulur: flex `gap`, `inset`, `aspect-ratio` gibi yeni özellikler yedeksiz kullanılmamalı.

@@ -1,27 +1,48 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Block Bloom: bloklardan bir çiçek -->
   <defs>
-    <radialGradient id="bg" cx="50%" cy="0%" r="110%">
-      <stop offset="0" stop-color="#3a3f8f"/><stop offset="1" stop-color="#1b1f4a"/>
+    <radialGradient id="bg" cx="50%" cy="10%" r="110%">
+      <stop offset="0" stop-color="#4a3f9f"/><stop offset="1" stop-color="#1b1f4a"/>
     </radialGradient>
     <linearGradient id="hl" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </linearGradient>
     <g id="b">
-      <rect x="4" y="4" width="92" height="92" rx="18"/>
-      <rect x="18" y="18" width="64" height="64" rx="11" fill="url(#hl)"/>
-      <rect x="24" y="24" width="24" height="9" rx="4" fill="#fff" fill-opacity=".45"/>
+      <rect x="3" y="3" width="58" height="58" rx="13"/>
+      <rect x="12" y="12" width="40" height="40" rx="8" fill="url(#hl)"/>
+      <rect x="15" y="14" width="15" height="6" rx="3" fill="#fff" fill-opacity=".5"/>
     </g>
   </defs>
   <rect width="512" height="512" fill="url(#bg)"/>
-  <g id="art" transform="translate(106 106)">
-    <use href="#b" x="0"   y="0"   fill="#ff6b6b"/>
-    <use href="#b" x="100" y="0"   fill="#ffb84d"/>
-    <use href="#b" x="200" y="0"   fill="#ffb84d"/>
-    <use href="#b" x="0"   y="100" fill="#ff6b6b"/>
-    <use href="#b" x="100" y="100" fill="#9b6dff"/>
-    <use href="#b" x="200" y="100" fill="#3ec6c1"/>
-    <use href="#b" x="0"   y="200" fill="#7bd389"/>
-    <use href="#b" x="100" y="200" fill="#7bd389"/>
-    <use href="#b" x="200" y="200" fill="#3ec6c1"/>
+  <!-- ışıltılar -->
+  <g fill="#fff" fill-opacity=".55">
+    <circle cx="96" cy="110" r="5"/><circle cx="420" cy="92" r="4"/><circle cx="430" cy="300" r="3"/><circle cx="80" cy="330" r="3"/>
+  </g>
+  <g>
+    <use href="#b" x="160" y="32" fill="#ff6bb5"/>
+    <use href="#b" x="224" y="32" fill="#ff6bb5"/>
+    <use href="#b" x="288" y="32" fill="#ff6bb5"/>
+    <use href="#b" x="96" y="96" fill="#ff6bb5"/>
+    <use href="#b" x="160" y="96" fill="#ff8fc8"/>
+    <use href="#b" x="224" y="96" fill="#ffcf3d"/>
+    <use href="#b" x="288" y="96" fill="#ff8fc8"/>
+    <use href="#b" x="352" y="96" fill="#ff6bb5"/>
+    <use href="#b" x="96" y="160" fill="#ff6bb5"/>
+    <use href="#b" x="160" y="160" fill="#ffcf3d"/>
+    <use href="#b" x="224" y="160" fill="#ffcf3d"/>
+    <use href="#b" x="288" y="160" fill="#ffcf3d"/>
+    <use href="#b" x="352" y="160" fill="#ff6bb5"/>
+    <use href="#b" x="96" y="224" fill="#ff6bb5"/>
+    <use href="#b" x="160" y="224" fill="#ff8fc8"/>
+    <use href="#b" x="224" y="224" fill="#ffcf3d"/>
+    <use href="#b" x="288" y="224" fill="#ff8fc8"/>
+    <use href="#b" x="352" y="224" fill="#ff6bb5"/>
+    <use href="#b" x="160" y="288" fill="#ff6bb5"/>
+    <use href="#b" x="224" y="288" fill="#ff6bb5"/>
+    <use href="#b" x="288" y="288" fill="#ff6bb5"/>
+    <use href="#b" x="160" y="352" fill="#7be08f"/>
+    <use href="#b" x="224" y="352" fill="#4fc46e"/>
+    <use href="#b" x="224" y="416" fill="#4fc46e"/>
+    <use href="#b" x="288" y="416" fill="#7be08f"/>
   </g>
 </svg>

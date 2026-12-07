@@ -17,6 +17,9 @@ game.init();
 menu.init();
 initNative();
 probeFilePacks(ui.renderSoundList);
+// Tarayıcılar sesi ancak ilk dokunuştan sonra açar: ilk dokunuşta ses motoru (ve menü müziği) başlar
+const unlockAudio = () => { Sfx.init(); removeEventListener("pointerdown", unlockAudio, true); };
+addEventListener("pointerdown", unlockAudio, true);
 progress.noteTheme(themeId);
 // Eski rekorlara göre hak edilmiş rozetleri sessizce ver
 progress.checkBadges({ score: +localStorage.getItem("kk_best") || 0, usedUndo: true }, true);

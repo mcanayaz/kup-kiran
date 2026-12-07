@@ -1,6 +1,6 @@
 // Ayarlar, istatistikler, rozet bildirimleri, PWA kurulumu ve düğmeler
 import { THEMES, THEME_UNLOCK, themeId, applyTheme, isThemeUnlocked, drawBlock, rr } from "./theme.js";
-import { Sfx, SOUND_PACKS, soundId, setSoundId, fileStatus, uniqueFiles, packAvailable, Haptics, fx } from "./audio.js";
+import { Sfx, Music, SOUND_PACKS, soundId, setSoundId, fileStatus, uniqueFiles, packAvailable, Haptics, fx } from "./audio.js";
 import * as progress from "./progress.js";
 import * as game from "./game.js";
 import { openTutorial } from "./tutorial.js";
@@ -230,6 +230,9 @@ export function init() {
   vibeToggle.checked = Haptics.on;
   vibeToggle.onchange = () => { Haptics.set(vibeToggle.checked); Haptics.buzz(30); };
 
+  const musicToggle = $("musicToggle");
+  musicToggle.checked = Music.enabled;
+  musicToggle.onchange = () => { Sfx.init(); Music.setEnabled(musicToggle.checked); };
   $("howtoBtn").onclick = () => { settingsEl.classList.remove("show"); openTutorial(); };
 
   $("statsBtn").onclick = tap(() => { renderStats(); statsOv.classList.add("show"); });

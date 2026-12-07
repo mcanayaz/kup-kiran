@@ -57,6 +57,7 @@ const D = {
     "toast.badge": "Yeni rozet", "toast.theme": "Yeni tema açıldı",
     // Ayarlar
     "set.title": "Ayarlar", "set.lang": "Dil", "set.theme": "Tema", "set.sound": "Ses Paketi", "set.other": "Diğer",
+    "set.music": "Menü müziği", "set.musicD": "Ana menüde sakin bir melodi",
     "set.vibe": "Titreşim", "set.vibeD": "Yerleştirme, silme ve oyun sonunda hafif titreşim",
     "set.howto": "Nasıl oynanır?", "set.howtoD": "Kısa anlatımı yeniden göster", "set.app": "Uygulama", "set.ok": "Tamam",
     "set.listen": "Dinle", "set.lock": "🔒 {n} rozet", "set.lockT": "{n} rozet topladığında açılır (şu an {c})",
@@ -135,6 +136,7 @@ const D = {
     "st.timed": "Timed games",
     "toast.badge": "New badge", "toast.theme": "New theme unlocked",
     "set.title": "Settings", "set.lang": "Language", "set.theme": "Theme", "set.sound": "Sound Pack", "set.other": "Other",
+    "set.music": "Menu music", "set.musicD": "A calm tune on the main menu",
     "set.vibe": "Vibration", "set.vibeD": "Light vibration when placing, clearing and at game over",
     "set.howto": "How to play?", "set.howtoD": "Show the short tutorial again", "set.app": "App", "set.ok": "OK",
     "set.listen": "Listen", "set.lock": "🔒 {n} badges", "set.lockT": "Unlocks at {n} badges (you have {c})",

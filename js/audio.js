@@ -14,6 +14,7 @@ export const Sfx = {
     this.master.connect(this.ctx.destination);
     this.applyGain();
     this.decodeAll();
+    Music.sync();
   },
   gain() { return this.muted ? 0 : this.volume; },
   applyGain() { if (this.master) this.master.gain.value = this.gain(); },
@@ -250,3 +251,72 @@ export const Haptics = {
 
 // Oyun olayları: ses + titreşim birlikte
 export function fx(ev, ...args) { Sfx.play(ev, ...args); Haptics.event(ev, ...args); }
+
+/* ===================== Menü müziği ===================== */
+// Dosya yok: Web Audio ile üretilen sakin bir müzik kutusu döngüsü (C – Am – F – G).
+// Ana ses düğmesine ve ses seviyesine bağlıdır; Ayarlar'dan ayrıca kapatılabilir.
+const CHORDS = [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]];
+const MELODY = [ // her akor 8 adım (sekizlik), null = sus
+  [72, null, 76, null, 79, 76, null, 74],
+  [72, null, 69, null, 72, null, 76, null],
+  [77, null, 76, null, 72, null, 69, null],
+  [74, null, 71, 74, 79, null, 74, null],
+];
+const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+const STEP = 0.32; // saniye
+
+export const Music = {
+  enabled: localStorage.getItem("kk_music") !== "0",
+  want: false, playing: false, bus: null, timer: null, next: 0, step: 0,
+  setEnabled(on) {
+    this.enabled = on; localStorage.setItem("kk_music", on ? "1" : "0");
+    on ? this.sync() : this.stop();
+  },
+  // Menüdeyken çalsın mı? (ekran gezintisi çağırır)
+  setWanted(w) { this.want = w; this.sync(); },
+  sync() {
+    if (this.want && this.enabled && Sfx.ctx) this.start(); else this.stop();
+  },
+  start() {
+    if (this.playing) return;
+    const ctx = Sfx.ctx;
+    this.bus = ctx.createGain();
+    this.bus.gain.setValueAtTime(0.0001, ctx.currentTime);
+    this.bus.gain.exponentialRampToValueAtTime(0.5, ctx.currentTime + 1.5); // yavaşça girer
+    this.bus.connect(Sfx.master);
+    this.playing = true; this.step = 0; this.next = ctx.currentTime + 0.1;
+    this.timer = setInterval(() => this.schedule(), 100);
+    this.schedule();
+  },
+  stop() {
+    if (!this.playing) return;
+    this.playing = false; clearInterval(this.timer);
+    const bus = this.bus, ctx = Sfx.ctx;
+    bus.gain.cancelScheduledValues(ctx.currentTime);
+    bus.gain.setValueAtTime(Math.max(bus.gain.value, 0.0001), ctx.currentTime);
+    bus.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+    setTimeout(() => bus.disconnect(), 800);
+  },
+  note(freq, t, dur, vol, type) {
+    const ctx = Sfx.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + (type === "sine" ? 0.4 : 0.01));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(this.bus);
+    o.start(t); o.stop(t + dur + 0.05);
+  },
+  schedule() {
+    const ctx = Sfx.ctx;
+    while (this.next < ctx.currentTime + 0.5) {
+      const bar = Math.floor(this.step / 8) % 4, s = this.step % 8, t = this.next;
+      if (s === 0) { // yumuşak akor + bas
+        for (const n of CHORDS[bar]) this.note(midi(n), t, STEP * 8, 0.035, "sine");
+        this.note(midi(CHORDS[bar][0] - 12), t, STEP * 7, 0.06, "sine");
+      }
+      const m = MELODY[bar][s];
+      if (m) this.note(midi(m), t, 1.1, 0.07, "triangle");
+      this.step++; this.next += STEP;
+    }
+  },
+};
