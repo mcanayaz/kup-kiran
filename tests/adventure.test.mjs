@@ -44,9 +44,10 @@ test("ilerleme hesabı", () => {
   assert.equal(s2.cur, 0);
   assert.equal(advDone(L, { got: { d: 99, s: 99 } }), true);
   assert.equal(advDone(L, { got: { d: 99 } }), false);
-  assert.equal(starsFor(10, 20), 3);
-  assert.equal(starsFor(3, 20), 2);
-  assert.equal(starsFor(0, 20), 1);
+  const M = { moves: 30, slack: 10 };
+  assert.equal(starsFor(5, M), 3);
+  assert.equal(starsFor(2, M), 2);
+  assert.equal(starsFor(1, M), 1);
 });
 
 test("bot her bölümü bitirebiliyor", () => {

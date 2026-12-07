@@ -377,7 +377,7 @@ function showGameOver(reason) {
   if (nb) { best = score; localStorage.setItem(bestKey(), best); bestEl.textContent = best; }
   let pictureDone = false, starCount = 0;
   if (adventure && won) {
-    starCount = starsFor(movesLeft, advL.moves);
+    starCount = starsFor(movesLeft, advL);
     pictureDone = adv.recordStars(advN, starCount).pictureCompleted;
   }
   lastResult = { won };

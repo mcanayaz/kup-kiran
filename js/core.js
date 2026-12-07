@@ -172,7 +172,7 @@ export function dailySet(date, index) {
 //   { d, s, h }  taş topla: 💎 elmas, ⭐ yıldız, ❤️ kalp. Taşlar tahtada ve tepsideki parçaların üstünde gelir;
 //                taşlı küp bir hat silinirken patlarsa taş toplanır.
 //   { r }        kaya kır: başlangıçtaki kayalı küplerin hepsini sil.
-export const ADV_LEVELS = 30;
+export const ADV_LEVELS = 60;
 export const ADV_PER_PICTURE = 10;
 export const GEM_KINDS = ["d", "s", "h"];
 const ADV_PATTERN = ["score", "collect", "lines", "collect", "clear"];
@@ -180,9 +180,10 @@ const ADV_PATTERN = ["score", "collect", "lines", "collect", "clear"];
 // Bölüm, açgözlü bot onu bitirebilene kadar farklı dizilişlerle (varyant) yeniden üretilir:
 // böylece her bölümün çözülebilir olması üretim sırasında garanti edilir.
 // Hamle sınırı da bottan ölçülür: botun harcadığı hamle + küçük bir pay (ileri bölümlerde azalır).
-// Bot yalnızca 1 yıldızla geçer; 3 yıldız için ondan belirgin biçimde iyi oynamak gerekir.
-const MOVE_CAP = 70;
-const slackFor = tier => [5, 4, 3, 3, 2, 2][tier];
+// Pay cömert tutulur (oyuncular bottan daha temkinli oynar): botun hamlesinin %45'i + 3, ileri bölümlerde %25'e iner.
+// Yıldızlar paya göre verilir: payın yarısı kalırsa 3, beşte biri kalırsa 2 yıldız.
+const MOVE_CAP = 90;
+const slackFor = (tier, used) => 3 + Math.round(used * (0.45 - 0.02 * Math.min(tier, 10)));
 const levelCache = new Map();
 export function adventureLevel(n) {
   if (levelCache.has(n)) return levelCache.get(n);
@@ -193,7 +194,8 @@ export function adventureLevel(n) {
     if (!res.won) continue;
     const used = MOVE_CAP - res.moves;
     L.botMoves = used;
-    L.moves = used + slackFor(Math.floor((n - 1) / 5));
+    L.slack = slackFor(Math.floor((n - 1) / 5), used);
+    L.moves = used + L.slack;
     break;
   }
   levelCache.set(n, L);
@@ -203,16 +205,17 @@ const filledCells = grid => { const out = []; for (let r = 0; r < N; r++) for (l
 function buildLevel(n, v) {
   const key = v ? `macera:${n}v${v}` : `macera:${n}`;
   const rand = mulberry32(hashStr(key));
-  const tier = Math.floor((n - 1) / 5);                 // 0..5: her 5 bölümde zorlaşır
+  const t5 = Math.floor((n - 1) / 5);                   // her 5 bölümde zorlaşır
+  const tier = t5 <= 5 ? t5 : 5 + (t5 - 5) * 0.5;       // 30. bölümden sonra artış yavaşlar
   const type = ADV_PATTERN[(n - 1) % 5];
-  const f = Math.min(1, 0.1 + tier * 0.15);             // büyük parça sıklığı
-  const grid = scatterShapes(emptyGrid(), rand, (type === "clear" ? 3 : type === "collect" ? 4 : 5) + Math.floor(tier * 0.7));
+  const f = Math.min(0.85, 0.1 + tier * 0.15);             // büyük parça sıklığı
+  const grid = scatterShapes(emptyGrid(), rand, (type === "clear" ? 3 : type === "collect" ? 4 : 5) + Math.floor(Math.min(tier, 6) * 0.7));
   const marks = Array(N * N).fill(null);
   let goal;
-  if (type === "score") goal = { score: 250 + tier * 100 };
-  else if (type === "lines") goal = { lines: 7 + tier * 2 };
+  if (type === "score") goal = { score: 250 + Math.round(tier * 100) };
+  else if (type === "lines") goal = { lines: 7 + Math.round(tier * 2) };
   else if (type === "collect") {
-    const kinds = GEM_KINDS.slice(0, tier >= 2 ? 3 : 2), per = tier >= 2 ? 3 + tier : 4 + tier;
+    const kinds = GEM_KINDS.slice(0, tier >= 2 ? 3 : 2), per = Math.round(tier >= 2 ? 3 + tier : 4 + tier);
     goal = Object.fromEntries(kinds.map(k => [k, per]));
     // Başlangıç taşları: dolu hücrelerin yarısı kadar, türler sırayla
     const cells = filledCells(grid);
@@ -246,8 +249,9 @@ export function advProgress(L, s) {
 }
 export const advDone = (L, s) => advProgress(L, s).every(g => g.cur >= g.target);
 // Kalan hamle oranına göre 1-3 yıldız
-export function starsFor(movesLeft, moves) {
-  return movesLeft >= moves * 0.35 ? 3 : movesLeft >= moves * 0.15 ? 2 : 1;
+export function starsFor(movesLeft, L) {
+  const slack = L.slack ?? L.moves * 0.3;
+  return movesLeft >= slack * 0.5 ? 3 : movesLeft >= slack * 0.2 ? 2 : 1;
 }
 
 // Tek hamle ileriye bakan açgözlü bot: hat ve gereken taşları öne alır, dağınıklıktan kaçınır.
@@ -299,7 +303,7 @@ export function solveLevel(L) {
       }
       if (isEmpty(grid)) s.score += BOARD_CLEAR_BONUS;
     } else if (++msc >= 3) combo = 0;
-    if (advDone(L, s)) return { won: true, s, moves, stars: starsFor(moves, L.moves) };
+    if (advDone(L, s)) return { won: true, s, moves, stars: starsFor(moves, L) };
   }
   return { won: false, s, moves, reason: "hamle bitti" };
 }

@@ -220,7 +220,7 @@ canvas { display: block; touch-action: none; }
 .map-pic { position: relative; margin: 0 auto 10px; padding: 10px; border-radius: 18px; background: var(--btn); }
 .map-pic canvas { display: block; margin: 0 auto; }
 .map-pic-name { text-align: center; font-weight: 700; font-size: 14px; color: var(--muted); margin-top: 6px; }
-.chapters { display: flex; justify-content: center; margin-bottom: 12px; }
+.chapters { display: flex; flex-wrap: wrap; justify-content: center; margin: 0 0 8px; }
 .chapters button { border: none; cursor: pointer; padding: 6px 14px; border-radius: 999px; font-family: var(--font);
   font-weight: 700; font-size: 13px; background: var(--btn); color: var(--muted); }
 .chapters button.active { background: var(--accent); color: #1b1f4a; }
@@ -270,7 +270,7 @@ canvas { display: block; touch-action: none; }
 .menu > * + * { margin-top: 14px; }
 .mode-card > * + * { margin-left: 16px; }
 .mode-card .tx > * + * { margin-top: 3px; }
-.chapters > * + * { margin-left: 8px; }
+.chapters > * { margin: 0 4px 6px; }
 .lvl > * + * { margin-top: 2px; }
 .goals > * + * { margin-left: 26px; }
 

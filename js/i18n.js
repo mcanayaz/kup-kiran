@@ -26,7 +26,7 @@ const D = {
     "home.dailyDone": "✅ Bugün bitti · 🔥 {n} gün", "home.dailyNew": "Herkes aynı bulmacayı oynar",
     // Harita
     "map.title": "Macera", "map.picDone": "🖼️ {name} tamamlandı!", "map.picProg": "Resim: %{p}",
-    "pic.0": "Roket", "pic.1": "Balon", "pic.2": "Fener",
+    "pic.0": "Roket", "pic.1": "Balon", "pic.2": "Fener", "pic.3": "Yelkenli", "pic.4": "Ağaç", "pic.5": "Kale",
     // Oyun bilgisi
     "info.daily": "Günlük #{n} · {date}", "info.streak": " · 🔥 {n} gün", "info.noUndo": " · geri alma yok",
     "info.adv": "Bölüm {n} · {m} hamle kaldı", "info.level": "Seviye {n}", "info.timerHint": " · ilk parçayla başlar",
@@ -112,7 +112,7 @@ const D = {
     "home.classic": "Best: {best} · 3 undos", "home.timed": "Best: {best} · 90 seconds",
     "home.dailyDone": "✅ Done today · 🔥 {n} days", "home.dailyNew": "Everyone plays the same puzzle",
     "map.title": "Adventure", "map.picDone": "🖼️ {name} complete!", "map.picProg": "Picture: {p}%",
-    "pic.0": "Rocket", "pic.1": "Balloon", "pic.2": "Lighthouse",
+    "pic.0": "Rocket", "pic.1": "Balloon", "pic.2": "Lighthouse", "pic.3": "Sailboat", "pic.4": "Tree", "pic.5": "Castle",
     "info.daily": "Daily #{n} · {date}", "info.streak": " · 🔥 {n} days", "info.noUndo": " · no undo",
     "info.adv": "Level {n} · {m} moves left", "info.level": "Level {n}", "info.timerHint": " · starts with your first piece",
     "goal.score": "points", "goal.lines": "lines", "goal.d": "diamonds", "goal.s": "stars", "goal.h": "hearts", "goal.r": "rocks",

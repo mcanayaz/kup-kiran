@@ -10,7 +10,7 @@ Ana menüde kodla üretilen sakin bir müzik çalar (Ayarlar → Menü müziği 
 
 Açılışta renkli ana menü gelir; mod oradan seçilir, sol üstteki ← ile menüye dönülür.
 
-- **🗺️ Macera:** 30 bölüm; her bölüm tahtada dağınık küplerle başlar, bir görev ve hamle sınırı vardır: 🎯 puana ulaş, 💥 hat sil, 💎⭐❤️ taş topla (taşlar tahtada ve tepsideki parçaların üstünde gelir; taşlı küp silinen bir hatta patlarsa toplanır, üstteki sayaç düşer), 🪨 başlangıç kayalarının hepsini kır. Kalan hamleye göre 1–3 yıldız; bölüm bitince sıradaki açılır. Her 10 bölüm bir piksel resmi (Roket, Balon, Fener) parça parça tamamlar. Bölümler sabit tohumludur ve üretilirken bir bot tarafından çözülebilirlikleri denetlenir.
+- **🗺️ Macera:** 60 bölüm; her bölüm tahtada dağınık küplerle başlar, bir görev ve hamle sınırı vardır: 🎯 puana ulaş, 💥 hat sil, 💎⭐❤️ taş topla (taşlar tahtada ve tepsideki parçaların üstünde gelir; taşlı küp silinen bir hatta patlarsa toplanır, üstteki sayaç düşer), 🪨 başlangıç kayalarının hepsini kır. Kalan hamleye göre 1–3 yıldız; bölüm bitince sıradaki açılır. Her 10 bölüm bir piksel resmi (Roket, Balon, Fener, Yelkenli, Ağaç, Kale) parça parça tamamlar. Bölümler sabit tohumludur ve üretilirken bir bot tarafından çözülebilirlikleri denetlenir.
 - **Klasik:** sınırsız oyun, 3 geri alma hakkı. Skor arttıkça seviye yükselir (500 / 1.500 / 3.000 / 5.000 puan) ve büyük parçalar sıklaşır.
 - **📅 Günlük:** herkes aynı başlangıç tahtasını ve aynı parça sırasını alır; seri tutulur, sonuç paylaşılabilir.
 - **⏱ Süreli:** 90 saniye; süre ilk parçayı alınca başlar. Silinen her hat +3 sn kazandırır. Seviye sistemi burada da geçerli.
