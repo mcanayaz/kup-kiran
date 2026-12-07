@@ -179,6 +179,10 @@ const ADV_PATTERN = ["score", "collect", "lines", "collect", "clear"];
 
 // Bölüm, açgözlü bot onu bitirebilene kadar farklı dizilişlerle (varyant) yeniden üretilir:
 // böylece her bölümün çözülebilir olması üretim sırasında garanti edilir.
+// Hamle sınırı da bottan ölçülür: botun harcadığı hamle + küçük bir pay (ileri bölümlerde azalır).
+// Bot yalnızca 1 yıldızla geçer; 3 yıldız için ondan belirgin biçimde iyi oynamak gerekir.
+const MOVE_CAP = 70;
+const slackFor = tier => [5, 4, 3, 3, 2, 2][tier];
 const levelCache = new Map();
 export function adventureLevel(n) {
   if (levelCache.has(n)) return levelCache.get(n);
@@ -186,7 +190,11 @@ export function adventureLevel(n) {
   for (let v = 0; v < 80; v++) {
     L = buildLevel(n, v);
     const res = solveLevel(L);
-    if (res.won) { L.botStars = res.stars; break; }
+    if (!res.won) continue;
+    const used = MOVE_CAP - res.moves;
+    L.botMoves = used;
+    L.moves = used + slackFor(Math.floor((n - 1) / 5));
+    break;
   }
   levelCache.set(n, L);
   return L;
@@ -197,26 +205,25 @@ function buildLevel(n, v) {
   const rand = mulberry32(hashStr(key));
   const tier = Math.floor((n - 1) / 5);                 // 0..5: her 5 bölümde zorlaşır
   const type = ADV_PATTERN[(n - 1) % 5];
-  const f = Math.min(1, tier * 0.1);                    // büyük parça sıklığı
-  const grid = scatterShapes(emptyGrid(), rand, (type === "clear" ? 2 : type === "collect" ? 3 : 4) + Math.floor(tier / 2));
+  const f = Math.min(1, 0.1 + tier * 0.15);             // büyük parça sıklığı
+  const grid = scatterShapes(emptyGrid(), rand, (type === "clear" ? 3 : type === "collect" ? 4 : 5) + Math.floor(tier * 0.7));
   const marks = Array(N * N).fill(null);
-  let goal, moves;
-  if (type === "score") { goal = { score: 150 + tier * 60 }; moves = 22 + tier * 4; }
-  else if (type === "lines") { goal = { lines: 5 + Math.round(tier * 1.6) }; moves = 20 + tier * 4; }
+  let goal;
+  if (type === "score") goal = { score: 250 + tier * 100 };
+  else if (type === "lines") goal = { lines: 7 + tier * 2 };
   else if (type === "collect") {
-    const kinds = GEM_KINDS.slice(0, tier >= 3 ? 3 : 2), per = tier >= 3 ? 2 + tier : 3 + tier;
+    const kinds = GEM_KINDS.slice(0, tier >= 2 ? 3 : 2), per = tier >= 2 ? 3 + tier : 4 + tier;
     goal = Object.fromEntries(kinds.map(k => [k, per]));
     // Başlangıç taşları: dolu hücrelerin yarısı kadar, türler sırayla
     const cells = filledCells(grid);
     const want = Math.ceil(cells.length / 2);
     for (let i = 0; i < want; i++) marks[cells.splice(Math.floor(rand() * cells.length), 1)[0]] = kinds[i % kinds.length];
-    moves = 14 + tier * 4 + (kinds.length - 2) * 5;
   } else {
     const cells = filledCells(grid);
     for (const k of cells) marks[k] = "r";
-    goal = { r: cells.length }; moves = 16 + tier * 3;
+    goal = { r: cells.length };
   }
-  return { n, key, type, goal, moves, grid, marks, f };
+  return { n, key, type, goal, moves: MOVE_CAP, grid, marks, f };
 }
 // Parça seti; taş görevinde parçaların bir kısmı üstünde taşla gelir (p.marks: hücre başına tür ya da null)
 export function adventureSet(L, index, grid) {
