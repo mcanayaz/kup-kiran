@@ -168,11 +168,14 @@ export function dailySet(date, index) {
 /* ---------- Macera ---------- */
 // Her bölüm sabit tohumdan üretilir: aynı bölüm herkes için aynı tahtayla ve aynı parçalarla başlar.
 // Tahta her bölümde rastgele dağılmış küplerle başlar; oyuncu bunların arasına yerleştirir.
-// Görev türleri: score (puana ulaş), lines (hat sil), gems (taşları topla),
-// clear (başlangıçtaki taş blokların hepsini sil: tüm başlangıç hücreleri "taş" sayılır)
+// Görevler (L.goal):  { score }  puana ulaş · { lines }  hat sil
+//   { d, s, h }  taş topla: 💎 elmas, ⭐ yıldız, ❤️ kalp. Taşlar tahtada ve tepsideki parçaların üstünde gelir;
+//                taşlı küp bir hat silinirken patlarsa taş toplanır.
+//   { r }        kaya kır: başlangıçtaki kayalı küplerin hepsini sil.
 export const ADV_LEVELS = 30;
 export const ADV_PER_PICTURE = 10;
-const ADV_PATTERN = ["score", "gems", "lines", "gems", "clear"];
+export const GEM_KINDS = ["d", "s", "h"];
+const ADV_PATTERN = ["score", "collect", "lines", "collect", "clear"];
 
 // Bölüm, açgözlü bot onu bitirebilene kadar farklı dizilişlerle (varyant) yeniden üretilir:
 // böylece her bölümün çözülebilir olması üretim sırasında garanti edilir.
@@ -180,7 +183,7 @@ const levelCache = new Map();
 export function adventureLevel(n) {
   if (levelCache.has(n)) return levelCache.get(n);
   let L;
-  for (let v = 0; v < 60; v++) {
+  for (let v = 0; v < 80; v++) {
     L = buildLevel(n, v);
     const res = solveLevel(L);
     if (res.won) { L.botStars = res.stars; break; }
@@ -188,44 +191,69 @@ export function adventureLevel(n) {
   levelCache.set(n, L);
   return L;
 }
+const filledCells = grid => { const out = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (grid[r][c] !== -1) out.push(r * N + c); return out; };
 function buildLevel(n, v) {
   const key = v ? `macera:${n}v${v}` : `macera:${n}`;
   const rand = mulberry32(hashStr(key));
   const tier = Math.floor((n - 1) / 5);                 // 0..5: her 5 bölümde zorlaşır
   const type = ADV_PATTERN[(n - 1) % 5];
-  const f = Math.min(1, tier * 0.1);                   // büyük parça sıklığı
-  let grid = emptyGrid(), gems = [], target = 1, moves;
-  if (type === "score") { grid = scatterShapes(grid, rand, 4 + Math.floor(tier / 2)); target = 150 + tier * 50; moves = 22 + tier * 4; }
-  else if (type === "lines") { grid = scatterShapes(grid, rand, 4 + Math.floor(tier / 2)); target = 5 + Math.round(tier * 1.6); moves = 20 + tier * 4; }
-  else if (type === "gems") {
-    grid = scatterShapes(grid, rand, 3 + Math.floor(tier / 2));
-    const filled = [];
-    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (grid[r][c] !== -1) filled.push(r * N + c);
-    const want = Math.min(filled.length, 3 + tier);
-    while (gems.length < want) {
-      const k = filled.splice(Math.floor(rand() * filled.length), 1)[0];
-      gems.push(k);
-    }
-    gems.sort((a, b) => a - b);
-    target = gems.length; moves = 16 + tier * 4;
+  const f = Math.min(1, tier * 0.1);                    // büyük parça sıklığı
+  const grid = scatterShapes(emptyGrid(), rand, (type === "clear" ? 2 : type === "collect" ? 3 : 4) + Math.floor(tier / 2));
+  const marks = Array(N * N).fill(null);
+  let goal, moves;
+  if (type === "score") { goal = { score: 150 + tier * 60 }; moves = 22 + tier * 4; }
+  else if (type === "lines") { goal = { lines: 5 + Math.round(tier * 1.6) }; moves = 20 + tier * 4; }
+  else if (type === "collect") {
+    const kinds = GEM_KINDS.slice(0, tier >= 3 ? 3 : 2), per = tier >= 3 ? 2 + tier : 3 + tier;
+    goal = Object.fromEntries(kinds.map(k => [k, per]));
+    // Başlangıç taşları: dolu hücrelerin yarısı kadar, türler sırayla
+    const cells = filledCells(grid);
+    const want = Math.ceil(cells.length / 2);
+    for (let i = 0; i < want; i++) marks[cells.splice(Math.floor(rand() * cells.length), 1)[0]] = kinds[i % kinds.length];
+    moves = 14 + tier * 4 + (kinds.length - 2) * 5;
   } else {
-    grid = scatterShapes(grid, rand, 2 + Math.floor(tier / 2));
-    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (grid[r][c] !== -1) gems.push(r * N + c);
-    target = gems.length; moves = 16 + tier * 3;
+    const cells = filledCells(grid);
+    for (const k of cells) marks[k] = "r";
+    goal = { r: cells.length }; moves = 16 + tier * 3;
   }
-  return { n, key, type, target, moves, grid, gems, f };
+  return { n, key, type, goal, moves, grid, marks, f };
 }
+// Parça seti; taş görevinde parçaların bir kısmı üstünde taşla gelir (p.marks: hücre başına tür ya da null)
 export function adventureSet(L, index, grid) {
-  return randomSet(grid, L.f, mulberry32(hashStr(`${L.key}:set:${index}`)));
+  const set = randomSet(grid, L.f, mulberry32(hashStr(`${L.key}:set:${index}`)));
+  if (L.type !== "collect") return set;
+  const rand = mulberry32(hashStr(`${L.key}:gem:${index}`)), kinds = Object.keys(L.goal);
+  for (const p of set) {
+    if (rand() >= 0.55) continue;
+    p.marks = p.cells.map(() => null);
+    p.marks[Math.floor(rand() * p.cells.length)] = kinds[Math.floor(rand() * kinds.length)];
+  }
+  return set;
 }
-// Tek hamle ileriye bakan açgözlü bot: hat, taş ve tahta temizliğini öne alır, dağınıklıktan kaçınır
+// s: { score, lines, got: { tür: adet } } → [{ key, cur, target }]
+export function advProgress(L, s) {
+  return Object.entries(L.goal).map(([key, target]) => {
+    const cur = key === "score" ? s.score : key === "lines" ? s.lines : (s.got[key] || 0);
+    return { key, cur: Math.min(cur, target), target };
+  });
+}
+export const advDone = (L, s) => advProgress(L, s).every(g => g.cur >= g.target);
+// Kalan hamle oranına göre 1-3 yıldız
+export function starsFor(movesLeft, moves) {
+  return movesLeft >= moves * 0.35 ? 3 : movesLeft >= moves * 0.15 ? 2 : 1;
+}
+
+// Tek hamle ileriye bakan açgözlü bot: hat ve gereken taşları öne alır, dağınıklıktan kaçınır.
+// Bölüm üretiminde çözülebilirlik denetimi için kullanılır (oyuncu bundan daha iyi oynayabilir).
 export function solveLevel(L) {
-  const grid = L.grid.map(r => r.slice());
-  const s = { score: 0, lines: 0, gems: L.gems.slice() };
+  const grid = L.grid.map(r => r.slice()), marks = L.marks.slice();
+  const s = { score: 0, lines: 0, got: {} };
+  const need = k => k in L.goal && (s.got[k] || 0) < L.goal[k];
   let combo = 0, msc = 0, setIndex = 0, moves = L.moves, tray = [];
   while (moves > 0) {
     if (tray.every(p => !p)) tray = adventureSet(L, setIndex++, grid);
     let best = null;
+    const filledNow = grid.flat().filter(v => v !== -1).length;
     tray.forEach((p, i) => {
       if (!p) return;
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
@@ -234,17 +262,16 @@ export function solveLevel(L) {
         const hit = new Set();
         ln.rows.forEach(rr => { for (let cc = 0; cc < N; cc++) hit.add(rr * N + cc); });
         ln.cols.forEach(cc => { for (let rr = 0; rr < N; rr++) hit.add(rr * N + cc); });
-        const filledAfter = grid.flat().filter(v => v !== -1).length + p.cells.length - hit.size;
-        let v = (ln.rows.length + ln.cols.length) * 100 + s.gems.filter(g => hit.has(g)).length * 160 - filledAfter * 2;
-        if (filledAfter === 0) v += 300;
-        // Taş bulunan satır/sütunları doldurmaya teşvik
-        const put = new Set(p.cells.map(([a, b]) => (r + a) * N + c + b));
-        for (const g of s.gems) {
-          if (hit.has(g)) continue;
+        const put = p.cells.map(([a, b]) => (r + a) * N + c + b);
+        const filledAfter = filledNow + p.cells.length - hit.size;
+        let v = (ln.rows.length + ln.cols.length) * 100 - filledAfter * 2;
+        for (const h of hit) { const j = put.indexOf(h); const m = j >= 0 ? p.marks?.[j] : marks[h]; if (m && need(m)) v += 160; }
+        // Gereken taşların satır/sütununu doldurmaya teşvik
+        for (let g = 0; g < N * N; g++) {
+          if (!marks[g] || !need(marks[g]) || hit.has(g)) continue;
           const gr = Math.floor(g / N), gc = g % N;
           for (const k of put) if (Math.floor(k / N) === gr || k % N === gc) v += 6;
         }
-        // Komşuluk: kenara ve dolu hücreye yaslanmak boşluk bırakmaz
         for (const [a, b] of p.cells) for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const y = r + a + da, x = c + b + db;
           if (y < 0 || x < 0 || y >= N || x >= N || grid[y][x] !== -1) v += 3;
@@ -254,28 +281,18 @@ export function solveLevel(L) {
     });
     if (!best) return { won: false, s, moves, reason: "yer yok" };
     const p = tray[best.i]; tray[best.i] = null; moves--;
-    for (const [a, b] of p.cells) grid[best.r + a][best.c + b] = p.color;
+    p.cells.forEach(([a, b], j) => { grid[best.r + a][best.c + b] = p.color; marks[(best.r + a) * N + best.c + b] = p.marks?.[j] || null; });
     s.score += p.cells.length;
     const k = best.ln.rows.length + best.ln.cols.length;
     if (k) {
       combo++; msc = 0; s.score += clearPoints(k, combo); s.lines += k;
-      for (const h of best.hit) grid[Math.floor(h / N)][h % N] = -1;
-      s.gems = s.gems.filter(g => !best.hit.has(g));
+      for (const h of best.hit) {
+        grid[Math.floor(h / N)][h % N] = -1;
+        if (marks[h]) { s.got[marks[h]] = (s.got[marks[h]] || 0) + 1; marks[h] = null; }
+      }
       if (isEmpty(grid)) s.score += BOARD_CLEAR_BONUS;
     } else if (++msc >= 3) combo = 0;
     if (advDone(L, s)) return { won: true, s, moves, stars: starsFor(moves, L.moves) };
   }
   return { won: false, s, moves, reason: "hamle bitti" };
-}
-
-// s: { score, lines, gems (kalan taş indeksleri) }
-export function advProgress(L, s) {
-  const cur = L.type === "score" ? s.score : L.type === "lines" ? s.lines
-    : L.gems.length - s.gems.length;
-  return [Math.min(cur, L.target), L.target];
-}
-export const advDone = (L, s) => { const [c, t] = advProgress(L, s); return c >= t; };
-// Kalan hamle oranına göre 1-3 yıldız
-export function starsFor(movesLeft, moves) {
-  return movesLeft >= moves * 0.35 ? 3 : movesLeft >= moves * 0.15 ? 2 : 1;
 }

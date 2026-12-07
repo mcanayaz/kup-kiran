@@ -189,6 +189,30 @@ await step("macera: kazanınca yıldız, sonraki bölüm açılır", async () =>
   assert.equal(await kk("document.querySelectorAll('.lvl.done').length"), 1);
 });
 
+await step("macera: taşlı satır silinince taş toplanır, sayaç düşer", async () => {
+  // Bölüm 2'yi (taş görevi) aç; 1. bölüm önceki adımda bitti, 2. bölüm açık
+  await page.click('.lvl[data-level="2"]');
+  await sleep(200);
+  const goalD = await kk("+document.querySelector('#goals .goal[data-key=d] b').textContent");
+  // Kurgu: en alt satır son hücre hariç dolu, (7,0)'da elmas; tepsiye tek hücrelik parça koy
+  await page.evaluate(() => {
+    const g = __kk.grid, m = __kk.marks;
+    for (let c = 0; c < 8; c++) { g[7][c] = c === 7 ? -1 : 2; m[56 + c] = null; }
+    m[56] = "d";
+    __kk.tray[0] = { cells: [[0, 0]], color: 1, born: 0 };
+  });
+  const st = await page.evaluate(() => { const r = document.getElementById("cv").getBoundingClientRect(); return { left: r.left, top: r.top, cell: __kk.cell, w: r.width }; });
+  const sx = st.left + st.w / 6, sy = st.top + 8 * st.cell + st.cell * 2.2;
+  const tx = st.left + 7.5 * st.cell, ty = st.top + 8 * st.cell;
+  await page.mouse.move(sx, sy); await page.mouse.down();
+  for (let k = 1; k <= 8; k++) await page.mouse.move(sx + ((tx - sx) * k) / 8, sy + ((ty - sy) * k) / 8);
+  await page.mouse.up();
+  await sleep(900);
+  assert.equal(await kk("__kk.got.d"), 1);
+  assert.equal(await kk("__kk.marks[56]"), null);
+  assert.equal(await kk("+document.querySelector('#goals .goal[data-key=d] b').textContent"), goalD - 1);
+});
+
 await step("konsolda hata yok", async () => { assert.deepEqual(errors, []); });
 
 console.log(`\n${passed} adım geçti`);
