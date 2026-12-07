@@ -3,3 +3,7 @@ Thumbs.db
 node_modules/
 # Android paketine kopyalanan web dosyaları (npm run build:www üretir)
 www/
+
+# tanıtım videosu çıktıları
+promo/build/
+promo/*.mp4

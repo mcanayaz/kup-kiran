@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Block Bloom — Short</title>
+<style>
+  html, body { margin: 0; background: #000; }
+  canvas { display: block; width: 1080px; height: 1920px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Tanıtım videosu kompozisyonu: render(t) saniye cinsinden t anındaki kareyi çizer (deterministik).
+const W = 1080, H = 1920, DUR = 24;
+const cv = document.getElementById("c"), g = cv.getContext("2d");
+const FONT = '"Segoe UI", system-ui, sans-serif';
+const TILE = ["#ff6b6b", "#ffb84d", "#ffd93d", "#6bcb77", "#4d96ff", "#9b6dff", "#ff6bd6", "#2ec4b6"];
+
+/* ---------- yardımcılar ---------- */
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const easeInOut = x => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const backOut = x => { const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+
+/* ---------- varlıklar ---------- */
+const img = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = src; });
+const A = {};
+async function loadClip(name) {
+  const frames = await (await fetch(`build/${name}/frames.json`)).json();
+  const imgs = await Promise.all(frames.map(f => img(`build/${name}/${f.file}`)));
+  return { t: frames.map(f => f.t), imgs };
+}
+function clipAt(clip, ms) {
+  let lo = 0, hi = clip.t.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (clip.t[m] <= ms) lo = m; else hi = m - 1; }
+  return clip.imgs[lo];
+}
+window.ready = (async () => {
+  [A.icon, A.home, A.map, A.timed, A.daily] = await Promise.all(
+    ["../icons/icon-512.png", "build/home.png", "build/map.png", "build/timed.png", "build/daily.png"].map(img));
+  [A.classic, A.adventure] = await Promise.all([loadClip("classic"), loadClip("adventure")]);
+  await document.fonts.ready;
+  return true;
+})();
+
+/* ---------- arka plan: koyu lacivert + süzülen bloklar ---------- */
+function background(t) {
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, "#252a66"); gr.addColorStop(1, "#14173a");
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const rg = g.createRadialGradient(W / 2, H * 0.42, 50, W / 2, H * 0.42, 1000);
+  rg.addColorStop(0, "rgba(120,110,255,0.22)"); rg.addColorStop(1, "rgba(120,110,255,0)");
+  g.fillStyle = rg; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 26; i++) {
+    const s = 34 + hash(i) * 60, sp = 40 + hash(i + 50) * 70;
+    const x = hash(i + 9) * (W + 100) - 50 + Math.sin(t * 0.6 + i) * 18;
+    const y = ((hash(i + 3) * (H + 200) - t * sp) % (H + 200) + H + 200) % (H + 200) - 100;
+    g.save(); g.translate(x, y); g.rotate(hash(i + 7) * 6 + t * 0.15 * (hash(i + 11) - 0.5));
+    g.globalAlpha = 0.10 + hash(i + 20) * 0.08;
+    g.fillStyle = TILE[i % 8]; rr(-s / 2, -s / 2, s, s, s * 0.22); g.fill();
+    g.restore();
+  }
+}
+
+/* ---------- logo karoları ---------- */
+function tile(ch, x, y, s, color, a = 1, sc = 1) {
+  g.save(); g.globalAlpha = a; g.translate(x, y); g.scale(sc, sc);
+  g.fillStyle = "rgba(0,0,0,0.25)"; rr(-s / 2, -s / 2 + s * 0.07, s, s, s * 0.2); g.fill();
+  g.fillStyle = color; rr(-s / 2, -s / 2, s, s, s * 0.2); g.fill();
+  g.fillStyle = "rgba(0,0,0,0.18)"; rr(-s / 2, s / 2 - s * 0.11, s, s * 0.11, [0, 0, s * 0.2, s * 0.2]); g.fill();
+  g.fillStyle = "rgba(255,255,255,0.28)"; rr(-s / 2 + s * 0.12, -s / 2 + s * 0.1, s * 0.3, s * 0.1, s * 0.05); g.fill();
+  g.font = `900 ${s * 0.62}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillStyle = "rgba(0,0,0,0.25)"; g.fillText(ch, 0, s * 0.05);
+  g.fillStyle = color === "#ffd93d" ? "#5a4300" : "#fff"; g.fillText(ch, 0, 0);
+  g.restore();
+}
+function logo(t0, t, cx, cy, s) {
+  const words = ["BLOCK", "BLOOM"];
+  let k = 0;
+  words.forEach((w, row) => [...w].forEach((ch, i) => {
+    const p = prog(t, t0 + k * 0.06, t0 + k * 0.06 + 0.45);
+    const x = cx + (i - 2) * s * 1.1, y = cy + (row - 0.5) * s * 1.18;
+    if (p > 0) tile(ch, x, y + (1 - easeOut(p)) * -60, s, TILE[(row * 5 + i) % 8], clamp(p * 3), 0.4 + 0.6 * backOut(p));
+    k++;
+  }));
+}
+
+/* ---------- metin ---------- */
+function text(str, x, y, size, { a = 1, color = "#fff", weight = 900, glow = false, sc = 1 } = {}) {
+  if (a <= 0) return;
+  g.save(); g.globalAlpha = a; g.translate(x, y); g.scale(sc, sc);
+  g.font = `${weight} ${size}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
+  if (glow) { g.shadowColor = "rgba(0,0,0,0.45)"; g.shadowBlur = 24; g.shadowOffsetY = 6; }
+  g.fillStyle = color; g.fillText(str, 0, 0);
+  g.restore();
+}
+// Başlık: giriş (aşağıdan kayarak) ve çıkış (soluk)
+function caption(str, t, a, b, y, size = 92, color = "#fff") {
+  const pin = easeOut(prog(t, a, a + 0.4)), pout = prog(t, b - 0.3, b);
+  if (pin <= 0 || pout >= 1) return;
+  text(str, W / 2, y + (1 - pin) * 50, size, { a: pin * (1 - pout), color, glow: true, sc: 0.9 + 0.1 * pin });
+}
+
+/* ---------- telefon çerçevesi ---------- */
+function phone(image, cx, cy, sw, { rot = 0, a = 1, sc = 1 } = {}) {
+  const sh = sw * 2, bz = sw * 0.035, R = sw * 0.12;
+  g.save(); g.globalAlpha = a; g.translate(cx, cy); g.rotate(rot); g.scale(sc, sc);
+  g.shadowColor = "rgba(0,0,0,0.5)"; g.shadowBlur = 60; g.shadowOffsetY = 30;
+  g.fillStyle = "#0b0d22"; rr(-sw / 2 - bz, -sh / 2 - bz, sw + bz * 2, sh + bz * 2, R + bz); g.fill();
+  g.shadowColor = "transparent";
+  g.strokeStyle = "rgba(255,255,255,0.14)"; g.lineWidth = 3; g.stroke();
+  g.save(); rr(-sw / 2, -sh / 2, sw, sh, R); g.clip();
+  g.drawImage(image, -sw / 2, -sh / 2, sw, sh);
+  g.restore();
+  g.restore();
+}
+
+/* ---------- konfeti ---------- */
+function confetti(t, t0) {
+  const e = t - t0; if (e < 0) return;
+  for (let i = 0; i < 70; i++) {
+    const ang = -Math.PI / 2 + (hash(i) - 0.5) * 2.2, v = 900 + hash(i + 1) * 900;
+    const x = W / 2 + Math.cos(ang) * v * e, y = H * 0.58 + Math.sin(ang) * v * e + 1100 * e * e;
+    const s = 16 + hash(i + 2) * 18;
+    g.save(); g.translate(x, y); g.rotate(e * (4 + hash(i + 3) * 6)); g.globalAlpha = clamp(1.6 - e * 0.5);
+    g.fillStyle = TILE[i % 8]; rr(-s / 2, -s / 2, s, s, s * 0.25); g.fill(); g.restore();
+  }
+}
+
+/* ---------- sahneler ---------- */
+// Sahne aralıkları (saniye) — render.mjs ses olaylarını aynı sabitlerden hesaplar
+const S = { intro: [0, 2.7], classic: [2.7, 10.5], adv: [10.5, 16.3], modes: [16.3, 20.6], end: [20.6, 24] };
+const CLIP = { classic: 600, adventure: 500 };  // klibin hangi ms'sinden başlanacağı
+window.TIMELINE = { S, CLIP };
+
+function sceneAlpha(t, [a, b], fin = 0.35, fout = 0.35) {
+  return Math.min(a === 0 ? 1 : prog(t, a, a + fin), b === DUR ? 1 : 1 - prog(t, b - fout, b));
+}
+
+function intro(t) {
+  const a = sceneAlpha(t, S.intro);
+  g.save(); g.globalAlpha = a;
+  const p = backOut(prog(t, 0.1, 0.65));
+  if (p > 0) {
+    g.save(); g.translate(W / 2, 520); g.scale(p, p); g.rotate((1 - p) * -0.4);
+    g.shadowColor = "rgba(0,0,0,0.45)"; g.shadowBlur = 50; g.shadowOffsetY = 20;
+    g.save(); rr(-190, -190, 380, 380, 86); g.clip(); g.drawImage(A.icon, -190, -190, 380, 380); g.restore();
+    g.restore();
+  }
+  logo(0.55, t, W / 2, 1000, 150);
+  text("A cozy block puzzle", W / 2, 1310, 64, { a: easeOut(prog(t, 1.45, 1.9)), color: "#ffcf5a", weight: 800, glow: true });
+  g.restore();
+}
+
+function clipScene(t, range, clip, start, caps) {
+  const [a0] = range, a = sceneAlpha(t, range);
+  if (a <= 0) return;
+  const pin = easeOut(prog(t, a0, a0 + 0.55));
+  const ms = start + (t - a0) * 1000;
+  g.save(); g.globalAlpha = a;
+  phone(clipAt(clip, ms), W / 2, 1060 + (1 - pin) * 260, 640, { sc: 0.92 + 0.08 * pin });
+  for (const c of caps) caption(c[0], t, c[1], c[2], c[3] || 250, c[4] || 92, c[5]);
+  g.restore();
+}
+
+function modes(t) {
+  const [a0] = S.modes, a = sceneAlpha(t, S.modes);
+  if (a <= 0) return;
+  g.save(); g.globalAlpha = a;
+  const list = [[A.map, -0.16, -270, 1120], [A.timed, 0.16, 270, 1120], [A.daily, -0.05, -95, 1060], [A.home, 0.05, 105, 1030]];
+  list.forEach(([im, rot, dx, y], i) => {
+    const p = easeOut(prog(t, a0 + 0.1 + i * 0.16, a0 + 0.7 + i * 0.16));
+    const drift = Math.sin((t - a0) * 1.2 + i) * 6;
+    phone(im, W / 2 + dx * p, y + (1 - p) * 700 + drift, 430, { rot: rot * p, a: clamp(p * 2) });
+  });
+  caption("Classic • Timed • Daily", t, a0 + 0.2, S.modes[1] + 1, 230, 76);
+  caption("+ 5 colorful themes", t, a0 + 0.6, S.modes[1] + 1, 335, 62, "#ffcf5a");
+  g.restore();
+}
+
+function endCard(t) {
+  const [a0] = S.end, a = sceneAlpha(t, S.end);
+  if (a <= 0) return;
+  g.save(); g.globalAlpha = a;
+  const p = backOut(prog(t, a0 + 0.05, a0 + 0.55));
+  g.save(); g.translate(W / 2, 420); g.scale(p, p);
+  g.shadowColor = "rgba(0,0,0,0.45)"; g.shadowBlur = 50; g.shadowOffsetY = 20;
+  g.save(); rr(-150, -150, 300, 300, 68); g.clip(); g.drawImage(A.icon, -150, -150, 300, 300); g.restore();
+  g.restore();
+  logo(a0 + 0.2, t, W / 2, 830, 130);
+  const q = backOut(prog(t, a0 + 0.9, a0 + 1.35));
+  if (q > 0) {
+    text("COMING SOON", W / 2, 1140, 118, { sc: q, glow: true });
+    // "on Google Play" hapı (sade metin; resmi rozet kullanılmaz)
+    const pw = 640, ph = 120, pulse = 1 + Math.sin((t - a0) * 5) * 0.015;
+    g.save(); g.translate(W / 2, 1305); g.scale(q * pulse, q * pulse);
+    g.shadowColor = "rgba(0,0,0,0.35)"; g.shadowBlur = 30; g.shadowOffsetY = 10;
+    const pg = g.createLinearGradient(-pw / 2, 0, pw / 2, 0);
+    pg.addColorStop(0, "#ffcf5a"); pg.addColorStop(1, "#ff8a5c");
+    g.fillStyle = pg; rr(-pw / 2, -ph / 2, pw, ph, ph / 2); g.fill();
+    g.shadowColor = "transparent";
+    // oynat üçgeni
+    g.fillStyle = "#1b1f4a"; g.beginPath(); g.moveTo(-228, -30); g.lineTo(-228, 30); g.lineTo(-176, 0); g.closePath(); g.fill();
+    g.font = `800 58px ${FONT}`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText("on Google Play", -150, 3);
+    g.restore();
+  }
+  text("Stay tuned!", W / 2, 1450, 52, { a: easeOut(prog(t, a0 + 1.5, a0 + 1.9)), color: "#c9ccff", weight: 700 });
+  confetti(t, a0 + 0.95);
+  g.restore();
+}
+
+window.render = t => {
+  background(t);
+  if (t < S.intro[1]) intro(t);
+  clipScene(t, S.classic, A.classic, CLIP.classic, [
+    ["Drag. Drop. Clear!", 2.9, 6.0],
+    ["Chain combos!", 6.0, 10.5, 250, 100, "#ff8fd8"],
+  ]);
+  clipScene(t, S.adv, A.adventure, CLIP.adventure, [
+    ["60 Adventure levels", 10.7, 13.4],
+    ["Collect gems ✦ Bloom pictures", 13.4, 16.3, 250, 70, "#8ff0ff"],
+  ]);
+  modes(t);
+  endCard(t);
+};
+</script>
+</body>
+</html>
