@@ -668,6 +668,7 @@ export function init() {
 }
 
 // Otomatik testler için (yalnızca ?debug ile window'a bağlanır)
+export function saveNow() { if (grid && !gameOver) saveGame(); }
 export const debug = {
   get tray() { return tray; }, get grid() { return grid; }, get cell() { return cell; },
   get level() { return level; }, get mode() { return mode; },

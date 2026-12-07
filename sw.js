@@ -1,6 +1,6 @@
 // Küp Kıran service worker: oyunu ve sesleri önbelleğe alır, çevrimdışı çalıştırır.
 // Dosyalarda değişiklik yaptığında VERSION'u artır; telefonlar yeni sürümü indirir.
-const VERSION = "v7";
+const VERSION = "v8";
 const CACHE = "kupkiran-" + VERSION;
 
 const KENNEY = [
@@ -18,9 +18,10 @@ const CORE = [
 self.addEventListener("install", e => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    await c.addAll(CORE);
+    // cache: "reload" → tarayıcının HTTP önbelleğindeki eski kopyayı değil, sunucudaki güncel dosyayı al
+    await c.addAll(CORE.map(u => new Request(u, { cache: "reload" })));
     // Ses dosyaları eksikse kurulum bozulmasın: tek tek ve hata yutarak ekle
-    await Promise.all(KENNEY.map(u => c.add(u).catch(() => {})));
+    await Promise.all(KENNEY.map(u => c.add(new Request(u, { cache: "reload" })).catch(() => {})));
     self.skipWaiting();
   })());
 });
@@ -35,13 +36,9 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
-  // Sayfa: önce ağ (güncel sürüm), çevrimdışıysa önbellek
+  // Sayfa: JS/CSS ile aynı sürüm olsun diye önbellekten. Yeni sürüm gelince sayfa kendini bir kez yeniler (main.js).
   if (req.mode === "navigate") {
-    e.respondWith(fetch(req).then(r => {
-      const copy = r.clone();
-      caches.open(CACHE).then(c => c.put("index.html", copy));
-      return r;
-    }).catch(() => caches.match("index.html")));
+    e.respondWith(caches.match("index.html").then(hit => hit || fetch(req)));
     return;
   }
   // Diğer dosyalar: önce önbellek, yoksa ağdan al ve sakla

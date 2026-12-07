@@ -29,5 +29,20 @@ if (location.search.includes("debug")) {
 }
 
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
-  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  // Yeni sürüm kurulup devreye girince sayfayı bir kez yenile: güncelleme tek açılışta görünür.
+  // İlk kurulumda (önceden denetleyen yokken) yenileme yapılmaz.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    game.saveNow();
+    location.reload();
+  });
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").then(reg => {
+      // Uygulama arka plandan öne gelince de güncelleme denetle
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => {});
+  });
 }
